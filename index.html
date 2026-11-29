@@ -1109,32 +1109,48 @@ function onTick() {
   if (d > END_TRIM * 3 && t >= d - END_TRIM) finish();
 }
 
-/* Channels: Noyan picks a channel, not a video. Each channel plays its part of
-   today's list in order (the same order all day), one video after the other,
-   until the turn's time is up or the channel has nothing left for today; then
-   it says goodbye. No pictures of single videos to pick from. The channels are
-   not by kind of show: today's list (already a mix of calm, learning and lively
-   videos) is dealt out like cards, one video to each channel in turn, so every
-   channel is a mix. The icons are only so he can tell them apart. */
+/* Channels: Noyan picks a channel, not a video, and its videos play by
+   themselves until the turn's time is up or the channel has nothing left for
+   today; then it says goodbye. No pictures of single videos to pick from.
+   Today's list (already a mix of calm, learning and lively videos) is shared
+   out among the channels: first each channel gets a different show to start
+   with (so the cards on the home screen all look different), then the rest is
+   dealt out like cards. The first video is the one on the card; after it, the
+   channel picks its next video at random from what it still has, a different
+   show from the one just seen when it can. The icons only tell them apart. */
 const CH_ICON = {
   calm: (c) => `<svg viewBox="0 0 40 40"><path d="M7 33 C7 15 19 6 34 6 C34 23 25 33 9 33 Z" fill="#fff"/><path d="M9 31 L25 15 M17 23 L17 16 M21 19 L27 19" stroke="${c}" stroke-width="2.6" stroke-linecap="round"/></svg>`,
   learn: (c) => `<svg viewBox="0 0 40 40"><rect x="5" y="9" width="20" height="20" rx="5" fill="#fff"/><rect x="17" y="17" width="18" height="18" rx="5" fill="#fff" stroke="${c}" stroke-width="2"/>
     <path d="M10.5 24.5 L15 13.5 L19.5 24.5 M12.3 20.5 L17.7 20.5" stroke="${c}" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="26" cy="26" r="3.2" fill="${c}"/></svg>`,
   fun: (c) => `<svg viewBox="0 0 40 40"><path d="M20 4 L24.7 14.5 L36 15.6 L27.5 23.2 L30 34.5 L20 28.6 L10 34.5 L12.5 23.2 L4 15.6 L15.3 14.5 Z" fill="#fff" stroke-linejoin="round"/>
     <circle cx="16" cy="20" r="1.8" fill="${c}"/><circle cx="24" cy="20" r="1.8" fill="${c}"/><path d="M16 24.5 Q20 28 24 24.5" stroke="${c}" stroke-width="2" fill="none" stroke-linecap="round"/></svg>`,
+  heart: (c) => `<svg viewBox="0 0 40 40"><path d="M20 35 C8 26 3 19 3 13 A8.5 8.5 0 0 1 20 9 A8.5 8.5 0 0 1 37 13 C37 19 32 26 20 35 Z" fill="#fff"/><circle cx="13" cy="14" r="2.6" fill="${c}" opacity=".5"/></svg>`,
+  sun: (c) => `<svg viewBox="0 0 40 40"><g stroke="#fff" stroke-width="3.4" stroke-linecap="round"><path d="M20 2 V7 M20 33 V38 M2 20 H7 M33 20 H38 M7 7 L10.5 10.5 M29.5 29.5 L33 33 M33 7 L29.5 10.5 M10.5 29.5 L7 33"/></g><circle cx="20" cy="20" r="9" fill="#fff"/><circle cx="17" cy="19" r="1.5" fill="${c}"/><circle cx="23" cy="19" r="1.5" fill="${c}"/><path d="M16.5 22.5 Q20 25.5 23.5 22.5" stroke="${c}" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>`,
+  cloud: (c) => `<svg viewBox="0 0 40 40"><path d="M10 31 A7 7 0 0 1 9.5 17 A10 10 0 0 1 28.5 14.5 A7.5 7.5 0 0 1 31 31 Z" fill="#fff"/><path d="M14 36 L12 39 M21 36 L19 39 M28 36 L26 39" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>`,
 };
 const CHANNELS = [
   { key: "calm", name: "شبکهٔ ۱", color: "#2a9d4b", dark: "#1d6e34" },
   { key: "learn", name: "شبکهٔ ۲", color: "#2f7fe0", dark: "#1f5aa3" },
   { key: "fun", name: "شبکهٔ ۳", color: "#e8590c", dark: "#a63f08" },
+  { key: "heart", name: "شبکهٔ ۴", color: "#d6336c", dark: "#9c2450" },
+  { key: "sun", name: "شبکهٔ ۵", color: "#7b4bd6", dark: "#5631a0" },
+  { key: "cloud", name: "شبکهٔ ۶", color: "#0f9a94", dark: "#0a6b67" },
 ];
 let playingChannel = null;
-function channelNow(key) { // what is still to come on this channel today, in order
+function channelDeal() { // today's list shared out: a different show first on each channel, then dealt like cards
+  const list = dailyList(null, (cfg().size || 12) + 60), n = CHANNELS.length;
+  const chans = CHANNELS.map(() => []), firsts = new Set(), rest = [];
+  const dated = (v) => !!(showOf(v.show) || {}).dated || !!v.dated;
+  for (const v of list) { // the first video of each channel: a different show, and not one made long ago
+    const free = chans.findIndex((c) => !c.length);
+    if (free >= 0 && !firsts.has(v.show) && !dated(v)) { chans[free].push(v); firsts.add(v.show); } else rest.push(v);
+  }
+  rest.forEach((v, i) => chans[i % n].push(v)); // (if there were too few, a channel just starts with what it is dealt)
+  return chans;
+}
+function channelNow(key) { // what is still to come on this channel today (shared out before anything is taken away, so a video stays on its channel all day)
   const n = CHANNELS.findIndex((c) => c.key === key);
-  return dailyList(null, (cfg().size || 12) + 40).filter((v, i) => { // dealt out before anything is taken away, so a video stays on its channel all day
-    const c = showOf(v.show);
-    return i % CHANNELS.length === n && c && allowed(c) && !isBroken(v.id) && !seenToday(v.id);
-  });
+  return (channelDeal()[n] || []).filter((v) => { const c = showOf(v.show); return c && allowed(c) && !isBroken(v.id) && !seenToday(v.id); });
 }
 function channelCard(ch) {
   const now = channelNow(ch.key)[0], b = document.createElement("button");
@@ -1171,7 +1187,9 @@ function tuneOver() { try { const a = audioCtx(); if (a) [392, 330].forEach((f, 
 let autoNext = null;
 function nextVideo() {
   if (playingChannel) {
-    const v = channelNow(playingChannel).find((x) => x.id !== playingId);
+    const left = channelNow(playingChannel).filter((x) => x.id !== playingId);
+    const other = left.filter((x) => x.show !== (playingCat && playingCat.key)); // a different show when it can
+    const from = other.length ? other : left, v = from[Math.floor(Math.random() * from.length)];
     return v ? { v, c: showOf(v.show) } : null;
   }
   const list = dailyList(pageTopic() ? pageTopic().key : null, (cfg().size || 12) + 40), i = list.findIndex((v) => v.id === playingId);
