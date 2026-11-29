@@ -8,7 +8,7 @@
   },
   "size": 30,
   "start": "2026-11-16",
-  "perShow": 4,
+  "perShow": 6,
   "perLessShow": 4,
   "videoRestMinutes": 10,
   "videoHalfMinutes": 10,
@@ -22,7 +22,7 @@
   "breakMinutes": 60,
   "bedtimeHour": 21,
   "wakeHour": 7,
-  "datedWeight": 0.35
+  "datedWeight": 0
  },
  "topics": [
   {
