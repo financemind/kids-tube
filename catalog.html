@@ -134,8 +134,11 @@ fetch("videos.json", { cache: "no-cache" }).then((r) => r.json()).then((data) =>
     ids.forEach((i) => all.add(i));
     const tr = el("tr");
     const name = el("td", "", c.title + (c.limit ? " · محدود" : ""));
-    const link = el("td"); const a = el("a", "", CHANNEL_HANDLE[c.key] || c.channel);
-    a.href = `https://www.youtube.com/channel/${c.channel}`; a.target = "_blank"; a.rel = "noopener"; a.style.direction = "ltr"; a.style.unicodeBidi = "isolate"; link.append(a);
+    const link = el("td");
+    if (c.channel) { // hand-picked shows (like LEGO building) have no single channel
+      const a = el("a", "", CHANNEL_HANDLE[c.key] || c.channel);
+      a.href = `https://www.youtube.com/channel/${c.channel}`; a.target = "_blank"; a.rel = "noopener"; a.style.direction = "ltr"; a.style.unicodeBidi = "isolate"; link.append(a);
+    } else link.textContent = "چند کانال، دست‌چین";
     tr.append(name, el("td", "n", fa(c.videos.length)), el("td", "n", fa(fromTopics.size)), el("td", "n", fa(ids.size)), link);
     $("shows").append(tr);
   }

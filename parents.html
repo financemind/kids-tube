@@ -107,6 +107,19 @@ details.card > :not(summary) + :not(summary) { margin-top: 10px; }
 .stpage .rec.on { background: var(--stop); color: #fff; border-color: var(--stop); }
 .stedit { display: grid; gap: 10px; }
 .stbtns { display: flex; gap: 8px; flex-wrap: wrap; }
+/* Noyan's toy cupboard */
+.tzgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
+.tztoy { border: 1px solid var(--line); border-radius: 14px; padding: 6px; display: grid; gap: 6px; background: var(--card); position: relative; }
+.tztoy .ph, .tzchip .ph { width: 100%; aspect-ratio: 1; border-radius: 10px; object-fit: cover; background: var(--soft); display: grid; place-items: center; font-size: 30px; }
+.tztoy input { font: inherit; font-size: 13px; width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 5px 6px; background: var(--soft); color: var(--ink); }
+.tztoy .x { position: absolute; top: 2px; left: 2px; width: 28px; height: 28px; border-radius: 50%; border: 0; background: rgba(0,0,0,.55); color: #fff; cursor: pointer; }
+.tzmis { border: 1px solid var(--line); border-radius: 16px; padding: 12px; display: grid; gap: 8px; background: var(--card); }
+.tzmis textarea { font: inherit; font-size: 15px; width: 100%; min-height: 56px; border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; background: var(--soft); color: var(--ink); resize: vertical; }
+.tzchips { display: flex; gap: 6px; flex-wrap: wrap; }
+.tzchip { width: 54px; border: 2px solid transparent; border-radius: 12px; padding: 2px; background: none; cursor: pointer; opacity: .45; }
+.tzchip.on { border-color: var(--go); opacity: 1; }
+.tzmis .rec, .tzmis .play { font: inherit; font-size: 13px; border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; background: var(--soft); color: var(--ink); cursor: pointer; }
+.tzmis .rec.on { background: var(--stop); color: #fff; border-color: var(--stop); }
 /* The 7-day look */
 .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
 .tile { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; box-shadow: var(--shadow); display: grid; gap: 2px; align-content: start; min-width: 0; }
@@ -259,7 +272,7 @@ input.sw:disabled { opacity: .45; cursor: default; }
   </header>
 
   <nav class="jump" aria-label="بخش‌ها">
-    <a href="#gNow">الان</a><a href="#gToday">امروز</a><a href="#gSettings">ساعت و بازی</a><a href="#gStories">قصه‌ها</a><a href="#gInsight">تحلیل</a><a href="#gReport">گزارش</a><a href="#gFamily">دستگاه‌ها</a>
+    <a href="#gNow">الان</a><a href="#gToday">امروز</a><a href="#gSettings">ساعت و بازی</a><a href="#gStories">قصه‌ها</a><a href="#gToys">اسباب‌بازی</a><a href="#gInsight">تحلیل</a><a href="#gReport">گزارش</a><a href="#gFamily">دستگاه‌ها</a>
   </nav>
 
   <div class="stats">
@@ -361,6 +374,27 @@ input.sw:disabled { opacity: .45; cursor: default; }
       </div>
     </section>
     <div id="stList" style="display:grid;gap:12px"></div>
+  </div>
+  <div class="group" id="gToys">
+    <h3>اسباب‌بازی‌های نویان</h3>
+    <section>
+      <div class="head"><span class="ic">🧸</span><h2>کمد اسباب‌بازی</h2></div>
+      <p class="note">اسباب‌بازی‌های واقعی نویان، هر کدام با یک عکس. در مأموریت‌ها همین عکس‌ها را روی تلویزیون می‌بیند.</p>
+      <div class="tzgrid" id="tzToys"></div>
+      <div class="stform" style="margin-top:10px">
+        <input type="text" id="tzName" maxlength="60" placeholder="اسم اسباب‌بازی تازه، مثلاً: هلیکوپتر آبی">
+        <label class="note">عکسش: <input type="file" id="tzPhoto" accept="image/*"></label>
+        <div class="stbtns"><button class="go" type="button" id="tzAdd">گذاشتن در کمد</button></div>
+      </div>
+    </section>
+    <section>
+      <div class="head"><span class="ic">🎯</span><h2>مأموریت‌های وقت بازی</h2></div>
+      <p class="note">وقتی نوبت تماشا تمام می‌شود و «وقت بازی!» می‌آید، تلویزیون یکی از این مأموریت‌ها را با عکس اسباب‌بازی‌ها نشان می‌دهد و صدای شما را پخش می‌کند. فقط مأموریت‌هایی که صدایشان را ضبط کرده‌اید پخش می‌شوند. برای هر کدام «🎙️ ضبط» را بزنید، جمله را بلند و آرام بگویید، و دوباره بزنید. زیر هر مأموریت، روی عکس اسباب‌بازی‌هایش بزنید تا انتخاب شوند.</p>
+      <div id="tzMissions" style="display:grid;gap:10px"></div>
+      <div class="stbtns" style="margin-top:10px"><button type="button" id="tzNewM">+ مأموریت تازه</button><button class="go" type="button" id="tzSave">ذخیرهٔ متن‌ها و اسم‌ها</button></div>
+      <p class="note msg" id="tzMsg"></p>
+      <p class="src">بازی‌ای که بزرگ‌تر هدفش را می‌گوید و بچه خودش بازی را پیش می‌برد («بازی هدایت‌شده») در مقایسه با آموزش مستقیم، برای ریاضی اولیه و شناخت شکل‌ها بهتر بود. (فراتحلیل اسکین و همکاران، ۲۰۲۲، کمی مطمئنیم) · دسته کردن با یک قاعده، مثلاً رنگ، و بعد فوراً با قاعدهٔ دیگر، مثلاً اندازه، تمرین خوبی برای کنترل خود است. (مرکز رشد کودک دانشگاه هاروارد، ۲۰۲۴، نظر کارشناسی)</p>
+    </section>
   </div>
 
   <div class="group" id="gInsight">
@@ -1090,6 +1124,104 @@ function stCard(st) {
   return card;
 }
 gate.then(stShow);
+
+/* ---- Noyan's toy cupboard and the break-time missions ---- */
+let tz = { toys: [], missions: [] };
+const tzPics = {}; // toy id -> photo (data URL)
+const tzId = (p) => p + Math.random().toString(36).slice(2, 10);
+async function tzLoad() {
+  try { tz = await stCall("/toys", {}); } catch (e) { return; }
+  tzDraw();
+  for (const t of tz.toys) if (t.pic && !tzPics[t.id]) NT.call("/toys/media", { kind: "pic", id: t.id }).then((r) => {
+    if (r.ok && r.body.data) { tzPics[t.id] = r.body.data; document.querySelectorAll(`[data-pic="${t.id}"]`).forEach((el) => { el.outerHTML = `<img class="ph" data-pic="${t.id}" alt="" src="${r.body.data}">`; }); }
+  });
+}
+const tzPic = (t) => (tzPics[t.id] ? `<img class="ph" data-pic="${t.id}" alt="" src="${tzPics[t.id]}">` : `<div class="ph" data-pic="${t.id}">🧸</div>`);
+function tzDraw() {
+  const box = $("tzToys"); box.innerHTML = "";
+  for (const t of tz.toys) {
+    const d = document.createElement("div"); d.className = "tztoy";
+    d.innerHTML = `${tzPic(t)}<input type="text" maxlength="60"><button class="x" type="button" aria-label="Remove">✕</button>`;
+    const inp = d.querySelector("input"); inp.value = t.name; inp.oninput = () => { t.name = inp.value; };
+    d.querySelector(".x").onclick = async () => {
+      if (!confirm(`«${t.name}» از کمد برداشته شود؟`)) return;
+      tz.toys = tz.toys.filter((x) => x !== t); tz.missions.forEach((m) => { m.toys = m.toys.filter((id) => id !== t.id); });
+      await tzSave(); };
+    box.appendChild(d);
+  }
+  const list = $("tzMissions"); list.innerHTML = "";
+  for (const m of tz.missions) list.appendChild(tzCard(m));
+}
+function tzCard(m) {
+  const c = document.createElement("div"); c.className = "tzmis";
+  c.innerHTML = `<textarea maxlength="300"></textarea><div class="tzchips"></div>
+    <div class="stbtns"><button class="rec" type="button">🎙️ ضبط صدای من</button><button class="play" type="button" ${m.voice ? "" : "hidden"}>▶️ گوش دادن</button>
+    <button class="danger del" type="button">حذف</button><span class="note said">${m.voice ? "✔ صدا ضبط شده" : "هنوز صدا ندارد"}</span></div>`;
+  const ta = c.querySelector("textarea"); ta.value = m.text; ta.oninput = () => { m.text = ta.value; };
+  for (const t of tz.toys) {
+    const b = document.createElement("button"); b.type = "button"; b.className = "tzchip" + (m.toys.includes(t.id) ? " on" : ""); b.title = t.name;
+    b.innerHTML = tzPic(t);
+    b.onclick = () => { m.toys = m.toys.includes(t.id) ? m.toys.filter((x) => x !== t.id) : [...m.toys, t.id].slice(0, 4); b.classList.toggle("on", m.toys.includes(t.id)); };
+    c.querySelector(".tzchips").appendChild(b);
+  }
+  const rec = c.querySelector(".rec"), said = c.querySelector(".said"), play = c.querySelector(".play");
+  let mr = null, chunks = [];
+  rec.onclick = async () => { // press to record the mission in your own voice, press again to stop
+    if (mr && mr.state === "recording") { mr.stop(); return; }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      chunks = []; mr = new MediaRecorder(stream);
+      mr.ondataavailable = (e) => chunks.push(e.data);
+      mr.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop()); rec.classList.remove("on"); rec.textContent = "🎙️ ضبط دوباره";
+        const blob = new Blob(chunks, { type: mr.mimeType || "audio/webm" });
+        const data = await new Promise((ok) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.readAsDataURL(blob); });
+        said.textContent = "در حال فرستادن…";
+        try {
+          await tzSave(true); // the mission must be on the server first
+          await stCall("/toys/upload", { kind: "voice", id: m.id, data }); m.voice = true; m.audio = data;
+          said.textContent = "✔ صدا ضبط شد"; play.hidden = false;
+        } catch (e) { said.textContent = stErr(e); }
+      };
+      mr.start(); rec.classList.add("on"); rec.textContent = "⏹️ تمام (دوباره بزنید)";
+    } catch (e) { said.textContent = "اجازهٔ میکروفون داده نشد."; }
+  };
+  play.onclick = async () => {
+    if (!m.audio) { const r = await NT.call("/toys/media", { kind: "voice", id: m.id }); if (r.ok) m.audio = r.body.data; }
+    if (m.audio) new Audio(m.audio).play().catch(() => {});
+  };
+  c.querySelector(".del").onclick = async () => {
+    if (!confirm("این مأموریت و صدایش پاک شود؟")) return;
+    tz.missions = tz.missions.filter((x) => x !== m); await tzSave();
+  };
+  return c;
+}
+async function tzSave(quiet) {
+  if (!quiet) $("tzMsg").textContent = "صبر کنید…";
+  try {
+    const keep = Object.fromEntries(tz.missions.map((m) => [m.id, m.audio]));
+    tz = await stCall("/toys/save", { toys: tz.toys.filter((t) => t.name.trim()), missions: tz.missions.filter((m) => m.text.trim()) });
+    tz.missions.forEach((m) => { if (keep[m.id]) m.audio = keep[m.id]; });
+    if (!quiet) { $("tzMsg").textContent = "✔ ذخیره شد."; tzDraw(); }
+  } catch (e) { $("tzMsg").textContent = stErr(e); if (quiet) throw e; }
+}
+$("tzAdd").onclick = async () => {
+  const name = $("tzName").value.trim(), file = $("tzPhoto").files[0];
+  if (!name) { $("tzMsg").textContent = "اسم اسباب‌بازی را بنویسید."; return; }
+  const t = { id: tzId("t"), name, pic: false };
+  tz.toys.push(t);
+  try {
+    await tzSave(true);
+    if (file) { const data = await photoData(file); await stCall("/toys/upload", { kind: "pic", id: t.id, data }); tzPics[t.id] = data; }
+    $("tzName").value = ""; $("tzPhoto").value = ""; $("tzMsg").textContent = "✔ در کمد گذاشته شد."; tzDraw();
+  } catch (e) { $("tzMsg").textContent = stErr(e); }
+};
+$("tzNewM").onclick = () => {
+  const m = { id: tzId("m"), text: "", toys: [], voice: false };
+  tz.missions.unshift(m); $("tzMissions").prepend(tzCard(m)); $("tzMissions").querySelector("textarea").focus();
+};
+$("tzSave").onclick = () => tzSave();
+gate.then(tzLoad);
 
 /* The 7-day analysis: only counting, no judging. */
 function insight(data, all, info) {

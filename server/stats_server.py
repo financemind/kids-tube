@@ -55,11 +55,12 @@ LEGACY = ["stats.json", "plans.json", "reset", "log"]  # data from before accoun
 
 ACTIONS = {"app", "show", "hide", "open", "play", "pause", "home", "end", "again", "restart", "timeup", "rotate", "error", "page", "game", "score"}
 PORT = int(os.environ.get("STATS_PORT", "8080"))
-ORIGINS = {"https://noyantv.com", "https://ntv.financemind.com", "https://financemind.github.io"}
+ORIGINS = {"https://noyantv.com", "https://ntv.financemind.com", "https://financemind.github.io", "https://test.noyantv.com"}
 if os.environ.get("STATS_DEV"):
     ORIGINS.add("http://localhost:8765")  # local testing only
 MAX_BODY = 200_000
-MAX_UPLOAD = 5_000_000  # a story's photo or voice (base64), only on /api/story/upload
+MAX_UPLOAD = 5_000_000  # a story's or a toy's photo or voice (base64), only on the upload paths
+UPLOAD_PATHS = ("/api/story/upload", "/api/toys/upload")
 MAX_DEVICES = 100  # per family; old devices that stopped syncing stay in the history
 PAIR_SECONDS = 600
 DAY = re.compile(r"^\d{4}-\d{1,2}-\d{1,2}$")
@@ -579,6 +580,54 @@ def story_media_path(fid, sid, what, n):
     return os.path.join(story_dir(fid), f"{sid}-{what}{n}.b64")
 
 
+# ---------- Noyan's toy cupboard and toy missions ----------
+# The parents keep a list of Noyan's real toys (a name and a photo each) and
+# short missions with them ("put the cars in a row from small to big"), each in
+# a parent's own recorded voice. At break time the TV shows one mission with
+# the toys' photos and plays the voice. Photos and voices stay on this server.
+TOY_ID = re.compile(r"^[a-z0-9-]{1,24}$")
+MAX_TOYS, MAX_MISSIONS = 80, 80
+
+
+def toys_read(fid):
+    d = read_json(fam_path(fid, "toys/toys.json"), None)
+    return d if isinstance(d, dict) else {"toys": [], "missions": []}
+
+
+def toys_media(fid, kind, tid):
+    return fam_path(fid, f"toys/{kind}-{tid}.b64")
+
+
+def toys_clean(fid, body):
+    """The new lists from the parents' page, keeping which photos and voices exist;
+    media of removed items is deleted. None when the lists are not valid."""
+    old = toys_read(fid)
+    had = {("pic", t["id"]): t.get("pic") for t in old["toys"]} | {("voice", m["id"]): m.get("voice") for m in old["missions"]}
+    toys, missions = body.get("toys"), body.get("missions")
+    if not isinstance(toys, list) or not isinstance(missions, list) or len(toys) > MAX_TOYS or len(missions) > MAX_MISSIONS:
+        return None
+    out = {"toys": [], "missions": []}
+    for t in toys:
+        if not isinstance(t, dict) or not TOY_ID.match(str(t.get("id", ""))) or not str(t.get("name", "")).strip():
+            return None
+        out["toys"].append({"id": t["id"], "name": str(t["name"]).strip()[:60], "pic": bool(had.get(("pic", t["id"])))})
+    ids = {t["id"] for t in out["toys"]}
+    for m in missions:
+        if not isinstance(m, dict) or not TOY_ID.match(str(m.get("id", ""))) or not str(m.get("text", "")).strip():
+            return None
+        out["missions"].append({"id": m["id"], "text": str(m["text"]).strip()[:300],
+                                "toys": [x for x in (m.get("toys") or []) if x in ids][:4],
+                                "voice": bool(had.get(("voice", m["id"])))})
+    keep = {("pic", t["id"]) for t in out["toys"]} | {("voice", m["id"]) for m in out["missions"]}
+    for kind, tid in had:
+        if (kind, tid) not in keep:
+            try:
+                os.remove(toys_media(fid, kind, tid))
+            except OSError:
+                pass
+    return out
+
+
 def clean_lines(x, most, length):
     return [str(t).strip()[:length] for t in (x if isinstance(x, list) else []) if str(t).strip()][:most]
 
@@ -877,7 +926,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         size = int(self.headers.get("Content-Length") or 0)
-        if size < 0 or size > (MAX_UPLOAD if self.path == "/api/story/upload" else MAX_BODY):
+        if size < 0 or size > (MAX_UPLOAD if self.path in UPLOAD_PATHS else MAX_BODY):
             return self.reply(413, {"error": "bad size"})
         try:
             body = json.loads(self.rfile.read(size) or b"{}")
@@ -1011,6 +1060,41 @@ class Handler(BaseHTTPRequestHandler):
                     if name.startswith(st["id"]):
                         os.remove(os.path.join(story_dir(fid), name))
                 return self.reply(200, {"ok": True})
+            return self.reply(404, {"error": "not found"})
+        if path == "/api/toys":
+            return self.reply(200, toys_read(fid))
+        if path == "/api/toys/media":
+            kind, tid = body.get("kind"), str(body.get("id", ""))
+            if kind not in ("pic", "voice") or not TOY_ID.match(tid):
+                return self.reply(400, {"error": "bad request"})
+            try:
+                with open(toys_media(fid, kind, tid)) as f:
+                    return self.reply(200, {"data": f.read()})
+            except OSError:
+                return self.reply(404, {"error": "none"})
+        if path.startswith("/api/toys/"):
+            if s["kind"] != "parent":
+                return self.reply(403, {"error": "parents only"})
+            if path == "/api/toys/save":
+                d = toys_clean(fid, body)
+                if d is None:
+                    return self.reply(400, {"error": "bad request"})
+                write_json(fam_path(fid, "toys/toys.json"), d)
+                return self.reply(200, d)
+            if path == "/api/toys/upload":
+                kind, tid, data = body.get("kind"), str(body.get("id", "")), body.get("data")
+                d = toys_read(fid)
+                items = d["toys"] if kind == "pic" else d["missions"] if kind == "voice" else []
+                item = next((x for x in items if x["id"] == tid), None)
+                want = "data:image/" if kind == "pic" else "data:audio/"
+                if not item or not isinstance(data, str) or not data.startswith(want):
+                    return self.reply(400, {"error": "bad request"})
+                os.makedirs(os.path.dirname(toys_media(fid, kind, tid)), exist_ok=True)
+                with open(toys_media(fid, kind, tid), "w") as f:
+                    f.write(data)
+                item[kind] = True
+                write_json(fam_path(fid, "toys/toys.json"), d)
+                return self.reply(200, d)
             return self.reply(404, {"error": "not found"})
         if path == "/api/rtc/diag":
             data = body.get("data")

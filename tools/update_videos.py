@@ -34,7 +34,7 @@ CHANNELS = [
     ("sarahduck", "Sarah & Duck", "UC3OUMU3s7Oy6Ta0wnpZFBWw", None),
     ("bing", "Bing", "UCyG6ZCj6weaA2_JvnUWWlVA", None),
     ("danieltiger", "Daniel Tiger", "UCDqgSnRMGVx3dP4sn3ATZMA", None),
-    ("franklin", "Franklin", "UCQJ8D7gkhMCqP1qtusqmfgg", None),
+    # Franklin left out on 2026-11-29: its channel only had the old 1997 series; the parents want newer shows.
     ("littlebear", "Little Bear", "UCncFzSeWqySvOXEbQoEJsZg", None),
     ("arthur", "Arthur", "UCSPzXeCRf12qayHCAtuffzw", None),
     ("carebears", "Care Bears", "UChRHU6dbz5cpM2qVBK0Omng", None),
@@ -95,7 +95,37 @@ TRAITS = {
     "berenstain":   {"real": 4, "learn": 3, "kind": 5, "calm": 4, "color": 3, "music": 1, "age": 4},
     "moomin":       {"real": 2, "learn": 1, "kind": 4, "calm": 4, "color": 3, "music": 2, "age": 3},
     "blaze":        {"real": 2, "learn": 4, "kind": 4, "calm": 1, "color": 5, "music": 3, "age": 5},
+    "lego":         {"real": 5, "learn": 4, "kind": 5, "calm": 4, "color": 4, "music": 1, "age": 4},
 }
+
+# Shows made of hand-picked videos instead of a whole channel (some of these
+# channels also have unboxing or toy-ad videos). Added 2026-11-29 at the
+# parents' request: calm LEGO DUPLO building videos where someone builds and
+# talks (from the descriptions; the parents listen before keeping them).
+CURATED = [
+    ("lego", "LEGO building", ["lkZhh3phw74", "h97iMs07EOE", "jtEb-IVN46c", "QwYQO09AVCc", "VF3u7bO-pEk", "TFijbbwWfWQ", "FGyFwE1dsMc"]),
+]
+
+
+def curated_categories(old=None):
+    """The hand-picked shows, with titles from YouTube (or kept from old)."""
+    known = {v["id"]: v for c in (old or []) for v in c["videos"]}
+    out = []
+    for key, title, ids in CURATED:
+        videos = []
+        for vid in ids:
+            if vid in known:
+                videos.append(known[vid]); continue
+            if not embeddable(vid):
+                continue
+            try:
+                meta = json.loads(get("https://www.youtube.com/oembed?format=json&url=" + urllib.parse.quote(f"https://www.youtube.com/watch?v={vid}")))
+            except Exception:
+                continue
+            videos.append({"id": vid, "title": meta["title"], "list": "تازه‌ها"})
+        if videos:
+            out.append({"key": key, "title": title, "channel": None, "traits": TRAITS[key], "videos": videos})
+    return out
 
 # Official playlists to take videos from, besides each channel's 15 newest
 # uploads. A playlist is used when its title contains one of these words
@@ -119,9 +149,30 @@ PLAYLIST_WORDS = {
 REQUIRE_WORDS = {"peppa": ["peppa"], "blaze": ["blaze"], "paw": ["paw patrol"]}
 
 
+# Old versions left out where the channel also has a newer series (the parents
+# asked on 2026-11-29 for fewer old videos), and another channel's videos that
+# turned up on Sesame Street's.
+SKIP_WORDS = {"moomin": ["90s", "1990", "comet in moominland", "toffle"], "postman": ["classic"],
+              "carebears": ["classic care bears"], "sesame": ["chuchu"]}
+# Shows made long ago, with no newer series on their channel: still shown, but
+# less often (the app multiplies their weight by daily.datedWeight). Videos
+# whose title has a DATED_WORDS word count as old too.
+DATED = {"clifford", "magicbus", "arthur", "berenstain", "littlebear", "mrrogers"}
+DATED_WORDS = {"babyeinstein": ["classic"]}
+
+
 def own_show(key, title):
-    words = REQUIRE_WORDS.get(key)
-    return not words or any(w in (title or "").lower() for w in words)
+    words, t = REQUIRE_WORDS.get(key), (title or "").lower()
+    return (not words or any(w in t for w in words)) and not any(w in t for w in SKIP_WORDS.get(key, []))
+
+
+def mark_dated(cat):
+    """Mark old shows and old videos (see DATED) in a category, in place."""
+    if cat["key"] in DATED:
+        cat["dated"] = True
+    for v in cat["videos"]:
+        if any(w in v["title"].lower() for w in DATED_WORDS.get(cat["key"], [])):
+            v["dated"] = True
 
 
 # Channels not listed in PLAYLIST_WORDS use these.
@@ -176,7 +227,7 @@ TOPICS = [
 # bedtimeHour/wakeHour: from bedtime to wake-up (local hours) no videos, only
 # bedtime stories as sound (stories.json, from update_stories.py).
 # topicPerDay: how many of the day's videos come from the topic of the day.
-DAILY = {"topicPerDay": 3, "balance": {"maxExciting": 3, "maxFantasy": 5, "minLearn": 6, "minCalm": 6}, "size": 30, "tvSize": 9, "start": "2026-11-16", "perShow": 4, "perLessShow": 4, "videoRestMinutes": 10, "videoHalfMinutes": 10, "showHalfMinutes": 20, "taperPerWeek": 0.7, "turns": 3, "turnMinutes": 30, "breakTimes": 4, "breakMinutes": 60, "bedtimeHour": 21, "wakeHour": 7}
+DAILY = {"topicPerDay": 3, "balance": {"maxExciting": 3, "maxFantasy": 5, "minLearn": 6, "minCalm": 6}, "size": 30, "tvSize": 9, "start": "2026-11-16", "perShow": 4, "perLessShow": 4, "videoRestMinutes": 10, "videoHalfMinutes": 10, "showHalfMinutes": 20, "taperPerWeek": 0.7, "turns": 3, "turnMinutes": 30, "breakTimes": 4, "breakMinutes": 60, "bedtimeHour": 21, "wakeHour": 7, "datedWeight": 0.35}
 
 MAX_MINUTES = 60
 NS = {"a": "http://www.w3.org/2005/Atom", "yt": "http://www.youtube.com/xml/schemas/2015"}
@@ -313,6 +364,31 @@ def check_channels():
         print(f"{title}: official channel {handle}")
 
 
+def tidy():
+    """Apply the skip and old-show rules to the current videos.json without
+    fetching anything (python3 kids-tube/tools/update_videos.py --tidy)."""
+    data = json.loads(OUT.read_text())
+    keys = {k for k, *_ in CHANNELS} | {k for k, *_ in CURATED}
+    categories = []
+    for cat in data["categories"]:
+        if cat["key"] not in keys:
+            print(f"{cat['title']}: left out")
+            continue
+        before = len(cat["videos"])
+        cat["videos"] = [v for v in cat["videos"] if own_show(cat["key"], v["title"])]
+        mark_dated(cat)
+        print(f"{cat['title']}: {before} -> {len(cat['videos'])}{' (old show)' if cat.get('dated') else ''}")
+        if cat["videos"]:
+            categories.append(cat)
+    curated = {k for k, *_ in CURATED}
+    categories = [c for c in categories if c["key"] not in curated] + curated_categories(data["categories"])
+    data["categories"] = categories
+    data["topics"] = build_topics(categories)
+    data["daily"].setdefault("datedWeight", DAILY.get("datedWeight", 0.35))
+    OUT.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n")
+    print(f"wrote {OUT}")
+
+
 def main():
     check_channels()
     categories = []
@@ -340,11 +416,14 @@ def main():
             cat = {"key": key, "title": title, "channel": cid, "traits": TRAITS[key], "videos": videos}
             if limit:
                 cat["limit"] = limit
+            mark_dated(cat)
             categories.append(cat)
+    categories += curated_categories()
     topics = build_topics(categories)
     OUT.write_text(json.dumps({"daily": DAILY, "topics": topics, "categories": categories}, ensure_ascii=False, indent=1) + "\n")
     print(f"wrote {OUT}")
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+    tidy() if "--tidy" in sys.argv else main()

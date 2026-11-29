@@ -304,6 +304,25 @@ class ServerTest(unittest.TestCase):
         self.assertIn("Pages: exactly 2", sent["messages"][0]["content"])
         self.assertNotIn("image", json.dumps(sent))  # only the parent's words go to Claude
 
+    def test_toy_cupboard_and_missions(self):
+        parent = self.signup()
+        _, p = self.post("/api/pair/new")
+        self.post("/api/pair/approve", {"code": p["code"]}, parent)
+        tv = self.post("/api/pair/wait", {"pair": p["pair"]})[1]["token"]
+        self.assertEqual(self.post("/api/toys", {}, tv)[1], {"toys": [], "missions": []})
+        lists = {"toys": [{"id": "firetruck", "name": "ماشین آتش‌نشانی"}, {"id": "blocks", "name": "لگو"}],
+                 "missions": [{"id": "m1", "text": "برای ماشین آتش‌نشانی گاراژ بساز", "toys": ["firetruck", "blocks", "nope"]}]}
+        self.assertEqual(self.post("/api/toys/save", lists, tv)[0], 403)  # only a parent changes the cupboard
+        _, d = self.post("/api/toys/save", lists, parent)
+        self.assertEqual(d["missions"][0]["toys"], ["firetruck", "blocks"])  # unknown toys dropped
+        self.assertEqual(self.post("/api/toys/upload", {"kind": "pic", "id": "firetruck", "data": "data:audio/x"}, parent)[0], 400)
+        self.assertTrue(self.post("/api/toys/upload", {"kind": "pic", "id": "firetruck", "data": "data:image/jpeg;base64,AA"}, parent)[1]["toys"][0]["pic"])
+        self.post("/api/toys/upload", {"kind": "voice", "id": "m1", "data": "data:audio/webm;base64,AA"}, parent)
+        self.assertEqual(self.post("/api/toys/media", {"kind": "voice", "id": "m1"}, tv)[1]["data"], "data:audio/webm;base64,AA")
+        _, d = self.post("/api/toys/save", {"toys": lists["toys"][1:], "missions": []}, parent)  # the fire truck and the mission go
+        self.assertEqual(self.post("/api/toys/media", {"kind": "pic", "id": "firetruck"}, tv)[0], 404)
+        self.assertEqual(self.post("/api/toys/save", {"toys": [{"id": "Bad Id!", "name": "x"}], "missions": []}, parent)[0], 400)
+
     def test_late_night_and_game_switches(self):
         parent = self.signup()
         _, p = self.post("/api/pair/new")
