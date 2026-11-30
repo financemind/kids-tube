@@ -167,6 +167,28 @@ def own_show(key, title):
     return (not words or any(w in t for w in words)) and not any(w in t for w in SKIP_WORDS.get(key, []))
 
 
+def video_seconds(vid):
+    """A video's length in seconds, from its YouTube page (None when not found)."""
+    try:
+        m = re.search(r'"lengthSeconds":"(\d+)"', get(f"https://www.youtube.com/watch?v={vid}").decode("utf8", "ignore"))
+        return int(m.group(1)) if m else None
+    except Exception:
+        return None
+
+
+def add_lengths(cat):
+    """Lengths for the shows the parents want watched less (with a limit), so the
+    app can pick only short ones (daily.limitedMaxSec). Kept once known."""
+    if not cat.get("limit"):
+        return
+    for v in cat["videos"]:
+        if "sec" not in v:
+            secs = video_seconds(v["id"])
+            if secs:
+                v["sec"] = secs
+            time.sleep(0.3)
+
+
 def mark_dated(cat):
     """Mark old shows and old videos (see DATED) in a category, in place."""
     if cat["key"] in DATED:
@@ -228,7 +250,7 @@ TOPICS = [
 # bedtimeHour/wakeHour: from bedtime to wake-up (local hours) no videos, only
 # bedtime stories as sound (stories.json, from update_stories.py).
 # topicPerDay: how many of the day's videos come from the topic of the day.
-DAILY = {"topicPerDay": 3, "balance": {"maxExciting": 3, "maxFantasy": 5, "minLearn": 6, "minCalm": 6}, "size": 30, "tvSize": 9, "start": "2026-11-16", "perShow": 6, "perLessShow": 4, "videoRestMinutes": 10, "videoHalfMinutes": 10, "showHalfMinutes": 20, "taperPerWeek": 0.7, "turns": 3, "turnMinutes": 30, "breakTimes": 4, "breakMinutes": 60, "bedtimeHour": 21, "wakeHour": 7, "datedWeight": 0}
+DAILY = {"topicPerDay": 3, "balance": {"maxExciting": 3, "maxFantasy": 5, "minLearn": 6, "minCalm": 6}, "size": 30, "tvSize": 9, "start": "2026-11-16", "perShow": 6, "perLessShow": 4, "videoRestMinutes": 10, "videoHalfMinutes": 10, "showHalfMinutes": 20, "taperPerWeek": 0.7, "turns": 3, "turnMinutes": 30, "breakTimes": 4, "breakMinutes": 60, "bedtimeHour": 21, "wakeHour": 7, "datedWeight": 0, "limitedMaxSec": 900}
 
 MAX_MINUTES = 60
 NS = {"a": "http://www.w3.org/2005/Atom", "yt": "http://www.youtube.com/xml/schemas/2015"}
@@ -378,6 +400,7 @@ def tidy():
         before = len(cat["videos"])
         cat["videos"] = [v for v in cat["videos"] if own_show(cat["key"], v["title"])]
         mark_dated(cat)
+        add_lengths(cat)
         print(f"{cat['title']}: {before} -> {len(cat['videos'])}{' (old show)' if cat.get('dated') else ''}")
         if cat["videos"]:
             categories.append(cat)
@@ -386,6 +409,7 @@ def tidy():
     data["categories"] = categories
     data["topics"] = build_topics(categories)
     data["daily"].setdefault("datedWeight", DAILY.get("datedWeight", 0.35))
+    data["daily"].setdefault("limitedMaxSec", DAILY.get("limitedMaxSec", 900))
     OUT.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n")
     print(f"wrote {OUT}")
 
@@ -418,6 +442,7 @@ def main():
             if limit:
                 cat["limit"] = limit
             mark_dated(cat)
+            add_lengths(cat)
             categories.append(cat)
     categories += curated_categories()
     topics = build_topics(categories)

@@ -60,7 +60,7 @@ if os.environ.get("STATS_DEV"):
     ORIGINS.add("http://localhost:8765")  # local testing only
 MAX_BODY = 200_000
 MAX_UPLOAD = 5_000_000  # a story's or a toy's photo or voice (base64), only on the upload paths
-UPLOAD_PATHS = ("/api/story/upload", "/api/toys/upload")
+UPLOAD_PATHS = ("/api/story/upload", "/api/toys/upload", "/api/lullabies/upload")
 MAX_DEVICES = 100  # per family; old devices that stopped syncing stay in the history
 PAIR_SECONDS = 600
 DAY = re.compile(r"^\d{4}-\d{1,2}-\d{1,2}$")
@@ -301,16 +301,23 @@ def family_theme(fid):
     return pin_info(fid).get("theme", "")
 
 
-def games_set(fid, enabled, off):
-    """The games part of the app: on or off for the family, and which games are switched off."""
+STAGES = range(0, 7)  # the child's stage: 0 under 18 months (no TV), 1 18-24 months (with a parent), 2 any key, 3 colours, 4 the phone, 5 numbers, 6 letters
+DEFAULT_STAGE = 4
+
+
+def games_set(fid, enabled, off, stage=None):
+    """The games part of the app: on or off for the family, which games are switched
+    off, and the child's stage (which games and controls fit him now)."""
     with lock:
         info = pin_info(fid)
-        info["games"] = {"enabled": enabled, "off": off}
+        old = info.get("games") or {}
+        info["games"] = {"enabled": enabled, "off": off, "stage": old.get("stage", DEFAULT_STAGE) if stage is None else stage}
         write_json(fam_path(fid, "settings.json"), info)
 
 
 def family_games(fid):
-    return pin_info(fid).get("games") or {"enabled": False, "off": []}  # off until a parent switches them on
+    g = pin_info(fid).get("games") or {"enabled": False, "off": []}  # off until a parent switches them on
+    return {**g, "stage": g.get("stage", DEFAULT_STAGE)}
 
 
 # ---------- one family's watch data ----------
@@ -626,6 +633,42 @@ def toys_clean(fid, body):
             except OSError:
                 pass
     return out
+
+
+# ---------- Lullabies and sound-only stories ----------
+# Recordings in a parent's (or a grandparent's) own voice, played with the
+# screen dark: for babies who should not watch a screen, and at bedtime for
+# everyone. Kept on this server only.
+MAX_LULLABIES = 40
+
+
+def lull_read(fid):
+    d = read_json(fam_path(fid, "lullabies/list.json"), None)
+    return d if isinstance(d, dict) and isinstance(d.get("items"), list) else {"items": []}
+
+
+def lull_media(fid, lid):
+    return fam_path(fid, f"lullabies/{lid}.b64")
+
+
+def lull_clean(fid, body):
+    """The new list from the parents' page, keeping which recordings exist;
+    recordings of removed items are deleted. None when the list is not valid."""
+    had = {x["id"]: x.get("audio") for x in lull_read(fid)["items"]}
+    items = body.get("items")
+    if not isinstance(items, list) or len(items) > MAX_LULLABIES:
+        return None
+    out = []
+    for x in items:
+        if not isinstance(x, dict) or not TOY_ID.match(str(x.get("id", ""))) or not str(x.get("title", "")).strip():
+            return None
+        out.append({"id": x["id"], "title": str(x["title"]).strip()[:80], "audio": bool(had.get(x["id"]))})
+    for lid in set(had) - {x["id"] for x in out}:
+        try:
+            os.remove(lull_media(fid, lid))
+        except OSError:
+            pass
+    return {"items": out}
 
 
 def clean_lines(x, most, length):
@@ -1096,6 +1139,39 @@ class Handler(BaseHTTPRequestHandler):
                 write_json(fam_path(fid, "toys/toys.json"), d)
                 return self.reply(200, d)
             return self.reply(404, {"error": "not found"})
+        if path == "/api/lullabies":
+            return self.reply(200, lull_read(fid))
+        if path == "/api/lullabies/media":
+            lid = str(body.get("id", ""))
+            if not TOY_ID.match(lid):
+                return self.reply(400, {"error": "bad request"})
+            try:
+                with open(lull_media(fid, lid)) as f:
+                    return self.reply(200, {"data": f.read()})
+            except OSError:
+                return self.reply(404, {"error": "none"})
+        if path.startswith("/api/lullabies/"):
+            if s["kind"] != "parent":
+                return self.reply(403, {"error": "parents only"})
+            if path == "/api/lullabies/save":
+                d = lull_clean(fid, body)
+                if d is None:
+                    return self.reply(400, {"error": "bad request"})
+                write_json(fam_path(fid, "lullabies/list.json"), d)
+                return self.reply(200, d)
+            if path == "/api/lullabies/upload":
+                lid, data = str(body.get("id", "")), body.get("data")
+                d = lull_read(fid)
+                item = next((x for x in d["items"] if x["id"] == lid), None)
+                if not item or not isinstance(data, str) or not data.startswith("data:audio/"):
+                    return self.reply(400, {"error": "bad request"})
+                os.makedirs(os.path.dirname(lull_media(fid, lid)), exist_ok=True)
+                with open(lull_media(fid, lid), "w") as f:
+                    f.write(data)
+                item["audio"] = True
+                write_json(fam_path(fid, "lullabies/list.json"), d)
+                return self.reply(200, d)
+            return self.reply(404, {"error": "not found"})
         if path == "/api/rtc/diag":
             data = body.get("data")
             if body.get("role") not in RTC_ROLES or not isinstance(data, dict) or len(json.dumps(data)) > 8000:
@@ -1112,11 +1188,12 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/games":
             if s["kind"] != "parent":
                 return self.reply(403, {"error": "parents only"})
-            enabled, off = body.get("enabled"), body.get("off")
+            enabled, off, stage = body.get("enabled"), body.get("off"), body.get("stage")
             if not (isinstance(enabled, bool) and isinstance(off, list) and len(off) <= 30
-                    and all(isinstance(k, str) and KEY.match(k) for k in off)):
+                    and all(isinstance(k, str) and KEY.match(k) for k in off)
+                    and (stage is None or (isinstance(stage, int) and not isinstance(stage, bool) and stage in STAGES))):
                 return self.reply(400, {"error": "bad request"})
-            games_set(fid, enabled, sorted(set(off)))
+            games_set(fid, enabled, sorted(set(off)), stage)
             return self.reply(200, {"games": family_games(fid)})
         if path == "/api/theme":
             if s["kind"] != "parent":

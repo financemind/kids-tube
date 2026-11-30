@@ -107,6 +107,13 @@ details.card > :not(summary) + :not(summary) { margin-top: 10px; }
 .stpage .rec.on { background: var(--stop); color: #fff; border-color: var(--stop); }
 .stedit { display: grid; gap: 10px; }
 .stbtns { display: flex; gap: 8px; flex-wrap: wrap; }
+/* The child's stage */
+.stages { display: grid; gap: 8px; }
+.stages button { font: inherit; text-align: start; display: grid; grid-template-columns: 40px 1fr; gap: 2px 10px; align-items: center; padding: 10px 12px; border-radius: 14px; border: 2px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; }
+.stages button b { grid-row: span 2; font-size: 26px; text-align: center; }
+.stages button span { font-weight: 700; }
+.stages button small { color: var(--muted); font-size: 13px; }
+.stages button.on { border-color: var(--go); background: var(--soft); }
 /* Noyan's toy cupboard */
 .tzgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
 .tztoy { border: 1px solid var(--line); border-radius: 14px; padding: 6px; display: grid; gap: 6px; background: var(--card); position: relative; }
@@ -352,6 +359,13 @@ input.sw:disabled { opacity: .45; cursor: default; }
       <p class="note msg" id="huntMsg"></p>
     </section>
     <section>
+      <div class="head"><span class="ic">🪜</span><h2>مرحلهٔ نویان</h2></div>
+      <p class="note">هر مرحله تعیین می‌کند کدام بازی‌ها پیدا باشند و نویان با چه چیزی بازی کند. هر وقت چیز تازه‌ای یاد گرفت، یک مرحله بالا ببرید. سن‌ها تقریبی است؛ هر بچه با سرعت خودش جلو می‌رود.</p>
+      <div class="stages" id="stageList"></div>
+      <p class="note msg" id="stageMsg"></p>
+      <p class="src">زیر ۱۸ ماه، صفحه‌نمایش جز تماس تصویری توصیه نمی‌شود؛ ۱۸ تا ۲۴ ماه، اگر شروع می‌کنید، برنامهٔ باکیفیت و همراه بچه (آکادمی اطفال آمریکا، ۲۰۱۶، نظر کارشناسی). سازمان جهانی بهداشت برای یک‌ساله‌ها صفحه را توصیه نمی‌کند و برای دو ساله‌ها حداکثر یک ساعت (۲۰۱۹، هنوز معلوم نیست). بیشتر دو ساله‌ها دکمه‌های اسباب‌بازی را امتحان می‌کنند و تا ۵ سالگی بیشتر بچه‌ها تا ۱۰ می‌شمارند (مرکز کنترل بیماری آمریکا، ۲۰۲۲، نظر کارشناسی).</p>
+    </section>
+    <section>
       <div class="head"><span class="ic">🎈</span><h2>بازی‌ها</h2></div>
       <label class="gameswitch"><b>بازی‌ها روشن باشد</b><input type="checkbox" class="sw" id="gamesOn"></label>
       <div class="gamelist" id="gameList"></div>
@@ -374,6 +388,14 @@ input.sw:disabled { opacity: .45; cursor: default; }
       </div>
     </section>
     <div id="stList" style="display:grid;gap:12px"></div>
+    <section>
+      <div class="head"><span class="ic">🌙</span><h2>لالایی و قصهٔ صوتی</h2></div>
+      <p class="note">لالایی، آواز یا قصه با صدای خودتان (یا صدای مادربزرگ و پدربزرگ: پیام صوتی‌شان را اینجا بگذارید). روی تلویزیون و این گوشی با صفحهٔ تاریک پخش می‌شود، بی تصویر. برای بچهٔ زیر ۱۸ ماه همین روی تلویزیون می‌آید، و برای بزرگ‌ترها کنار قصه‌های شب.</p>
+      <div id="luList" style="display:grid;gap:10px"></div>
+      <div class="stbtns" style="margin-top:10px"><button type="button" id="luNew">+ لالایی تازه</button><button class="go" type="button" id="luSave">ذخیرهٔ اسم‌ها</button></div>
+      <p class="note msg" id="luMsg"></p>
+      <p class="src">کتاب خواندن با بچه از تولد توصیه می‌شود (آکادمی اطفال آمریکا، ۲۰۲۴، نظر کارشناسی). زیر یک سال صفحه‌نمایش توصیه نمی‌شود، ولی قصه گفتن و کتاب خواندن با بزرگ‌تر تشویق می‌شود (سازمان جهانی بهداشت، ۲۰۱۹، هنوز معلوم نیست). صدای ضبط‌شده جای حرف زدن و آواز خواندن خودتان را نمی‌گیرد.</p>
+    </section>
   </div>
   <div class="group" id="gToys">
     <h3>اسباب‌بازی‌های نویان</h3>
@@ -739,9 +761,29 @@ function showTonight() {
   }
 }
 /* Games: the whole games part on or off, and each game on its own. */
-const GAME_ORDER = ["balloons", "colors", "count", "feed", "car", "maze", "puzzle", "pairs", "sizes", "catch", "paint", "story", "dress", "cook", "photo", "climb", "music", "sounds", "bubbles", "hide", "tower", "train", "candles", "tree", "pose", "mpath", "album", "simon"];
-let gamesNow = { enabled: false, off: [] };
+const GAME_ORDER = ["balloons", "colors", "count", "feed", "car", "maze", "puzzle", "pairs", "sizes", "catch", "paint", "story", "dress", "cook", "photo", "climb", "music", "sounds", "bubbles", "hide", "tower", "train", "candles", "tree", "pose", "trace", "mpath", "album", "simon"];
+let gamesNow = { enabled: false, off: [], stage: 4 };
+const STAGES = [ // the same numbers as GAME_STAGE in games.js, SHOW_STAGE in index.html and STAGES on the server
+  ["🌱", "۰. زیر ۱۸ ماه: بی تلویزیون", "تلویزیون نه فیلم پخش می‌کند نه بازی؛ فقط یک صفحهٔ «بیا با هم بازی کنیم» نشان می‌دهد."],
+  ["👀", "۱. ۱۸ تا ۲۴ ماه: همراه شما", "فقط آهنگ و آرام‌ترین برنامه‌ها (آهنگ‌های Super Simple، بیبی اینشتین) و بازی‌های آزاد. کنترل دست شماست و کنارش می‌نشینید. بی گوشی."],
+  ["👆", "۲. حدود ۲ سالگی: هر دکمه‌ای", "هر دکمه‌ای بزند اتفاقی می‌افتد. برنامه‌های آرام هم اضافه می‌شوند (بینگ، سارا و اردک، سسمی استریت، پافین راک، لگو) و گوشی هم می‌شود."],
+  ["🎨", "۳. رنگ‌ها (حدود ۲ و نیم تا ۳ سالگی)", "دکمه‌های رنگی معنی دارند: رنگ‌ها، غذا دادن، تکرار کن، قطار… بیشتر برنامه‌های قصه‌دار هم می‌آیند (بلوئی، پپا، دنیل تایگر، بلیپی…)."],
+  ["📱", "۴. گوشی دسته می‌شود (حدود ۳ سالگی)", "کج کردن، تکان دادن، فوت، دوربین: ماشین، هزارتو، پازل، مثل من حرکت کن، مسیر موسیقی… و برنامه‌های پرهیجان‌تر (پاو پاترول، بلیز)."],
+  ["🔢", "۵. عددها (حدود ۴ سالگی)", "به‌علاوهٔ بازی شمردن. بازی‌های عددی تازه بعداً اضافه می‌شود."],
+  ["🔤", "۶. حرف‌ها (حدود ۵ سالگی)", "برای بازی‌های حرف و خواندن. این بازی‌ها هنوز ساخته نشده‌اند."],
+];
+function showStages() {
+  const box = $("stageList"); box.innerHTML = "";
+  STAGES.forEach(([ic, name, what], i) => {
+    const b = document.createElement("button"); b.type = "button"; b.className = (gamesNow.stage ?? 4) === i ? "on" : "";
+    b.innerHTML = `<b></b><span></span><small></small>`;
+    b.querySelector("b").textContent = ic; b.querySelector("span").textContent = name; b.querySelector("small").textContent = what;
+    b.onclick = () => saveGames({ enabled: gamesNow.enabled, off: gamesNow.off, stage: i }, "stageMsg");
+    box.appendChild(b);
+  });
+}
 function showGames() {
+  showStages();
   $("gamesOn").checked = gamesNow.enabled;
   $("petOn").checked = !gamesNow.off.includes("pet");
   $("huntOn").checked = !gamesNow.off.includes("hunt");
@@ -791,7 +833,7 @@ function setupPlan(daily, plans) {
 }
 /* ---- Now: every 5 seconds, what each open app shows (video, story, game…) ---- */
 let liveDevices = {}, titles = {};
-const GAME_NAMES = { pose: "بازی مثل من حرکت کن (دوربین گوشی)", mpath: "مسیر موسیقی (ایست‌رقص، آهسته و تند، بلند و آرام، طبل، دست زدن)", candles: "بازی شمع‌ها (فوت با گوشی)", tree: "بازی درخت سیب (تکان با گوشی)", balloons: "بازی بادکنک", colors: "بازی رنگ‌ها", count: "بازی شمردن", feed: "بازی غذا دادن", simon: "بازی تکرار کن", pet: "بازی دایناسور کوچولو", car: "بازی ماشین", maze: "بازی هزارتو", puzzle: "بازی پازل", pairs: "بازی جفت‌ها", sizes: "بازی کوچک تا بزرگ",
+const GAME_NAMES = { trace: "بازی جاده را بکش (با انگشت روی گوشی)", pose: "بازی مثل من حرکت کن (دوربین گوشی)", mpath: "مسیر موسیقی (ایست‌رقص، آهسته و تند، بلند و آرام، طبل، دست زدن)", candles: "بازی شمع‌ها (فوت با گوشی)", tree: "بازی درخت سیب (تکان با گوشی)", balloons: "بازی بادکنک", colors: "بازی رنگ‌ها", count: "بازی شمردن", feed: "بازی غذا دادن", simon: "بازی تکرار کن", pet: "بازی دایناسور کوچولو", car: "بازی ماشین", maze: "بازی هزارتو", puzzle: "بازی پازل", pairs: "بازی جفت‌ها", sizes: "بازی کوچک تا بزرگ",
   catch: "بازی سیب بگیر", paint: "بازی رنگ‌آمیزی", story: "بازی اول کدام است", dress: "بازی لباس دایناسور", cook: "بازی ساندویچ", photo: "بازی عکاسی", climb: "بازی بالا رفتن", album: "آلبوم استیکر", hunt: "گنج رنگی",
   music: "بازی بلز", sounds: "بازی صدای حیوان‌ها", bubbles: "بازی حباب", hide: "بازی قایم‌باشک", tower: "بازی برج‌سازی", train: "بازی قطار" };
 const MODE_TEXT = { watch: "صفحهٔ اصلی (انتخاب ویدیو)", break: "استراحت بین نوبت‌ها", tomorrow: "وقت امروز تمام شده", bedtime: "وقت قصه (شب)" };
@@ -979,6 +1021,7 @@ gate.then(() => Promise.all([fetch("videos.json", { cache: "no-cache" }).then((r
     "game-train": { title: "بازی قطار 🚂", show: "بازی" },
     "game-candles": { title: "بازی شمع‌ها 🎂", show: "بازی" },
     "game-pose": { title: "بازی مثل من حرکت کن 🙌", show: "بازی" },
+    "game-trace": { title: "بازی جاده را بکش ✏️", show: "بازی" },
     "game-tree": { title: "بازی درخت سیب 🌳", show: "بازی" },
     "game-freeze": { title: "موسیقی: ایست‌رقص 💃", show: "بازی" },
     "game-tempo": { title: "موسیقی: آهسته یا تند 🐻🐰", show: "بازی" },
@@ -1222,6 +1265,63 @@ $("tzNewM").onclick = () => {
 };
 $("tzSave").onclick = () => tzSave();
 gate.then(tzLoad);
+
+/* ---- Lullabies and sound-only stories (played with the screen dark) ---- */
+let lu = { items: [] };
+const luAudio = {};
+async function luLoad() { try { lu = await stCall("/lullabies", {}); } catch (e) { return; } luDraw(); }
+function luDraw() { const box = $("luList"); box.innerHTML = ""; for (const x of lu.items) box.appendChild(luCard(x)); }
+async function luGet(x) { if (!luAudio[x.id]) { const r = await NT.call("/lullabies/media", { id: x.id }); if (r.ok) luAudio[x.id] = r.body.data; } return luAudio[x.id]; }
+function luDark(data, title) { // play with the screen dark; a tap stops it
+  const d = document.createElement("div");
+  d.style.cssText = "position:fixed;inset:0;z-index:99;background:#000;display:grid;place-items:center;color:#334;font:14px var(--body)";
+  d.innerHTML = `<div style="text-align:center"><div style="font-size:40px;opacity:.25">🌙</div><div style="opacity:.35;margin-top:8px"></div></div>`;
+  d.querySelector("div div:last-child").textContent = title + " · برای قطع، صفحه را بزنید";
+  const a = new Audio(data); a.play().catch(() => {});
+  const stop = () => { a.pause(); d.remove(); }; d.onclick = stop; a.onended = stop;
+  document.body.appendChild(d);
+}
+function luCard(x) {
+  const c = document.createElement("div"); c.className = "tzmis";
+  c.innerHTML = `<input type="text" maxlength="80" style="font:inherit;font-size:15px;width:100%;border:1px solid var(--line);border-radius:12px;padding:8px 10px;background:var(--soft);color:var(--ink)">
+    <div class="stbtns"><button class="rec" type="button">🎙️ ضبط</button><label class="play" style="cursor:pointer">📁 فایل صوتی<input type="file" accept="audio/*" hidden></label>
+    <button class="play pl" type="button" ${x.audio ? "" : "hidden"}>🌙 پخش با صفحهٔ تاریک</button><button class="danger del" type="button">حذف</button>
+    <span class="note said">${x.audio ? "✔ صدا دارد" : "هنوز صدا ندارد"}</span></div>`;
+  const inp = c.querySelector("input[type=text]"); inp.value = x.title; inp.oninput = () => { x.title = inp.value; };
+  const rec = c.querySelector(".rec"), said = c.querySelector(".said"), pl = c.querySelector(".pl"), file = c.querySelector("input[type=file]");
+  const send = async (data) => {
+    said.textContent = "در حال فرستادن…";
+    try { await luSave(true); await stCall("/lullabies/upload", { id: x.id, data }); x.audio = true; luAudio[x.id] = data; said.textContent = "✔ صدا دارد"; pl.hidden = false; }
+    catch (e) { said.textContent = e.message === "server" ? "فرستاده نشد (فایل خیلی بزرگ است؟ تا ۵ مگابایت)." : stErr(e); }
+  };
+  let mr = null, chunks = [];
+  rec.onclick = async () => { // press to record, press again to stop
+    if (mr && mr.state === "recording") { mr.stop(); return; }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      chunks = []; mr = new MediaRecorder(stream);
+      mr.ondataavailable = (e) => chunks.push(e.data);
+      mr.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop()); rec.classList.remove("on"); rec.textContent = "🎙️ ضبط دوباره";
+        const blob = new Blob(chunks, { type: mr.mimeType || "audio/webm" });
+        send(await new Promise((ok) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.readAsDataURL(blob); }));
+      };
+      mr.start(); rec.classList.add("on"); rec.textContent = "⏹️ تمام (دوباره بزنید)";
+    } catch (e) { said.textContent = "اجازهٔ میکروفون داده نشد."; }
+  };
+  file.onchange = () => { const f = file.files[0]; if (!f) return; const fr = new FileReader(); fr.onload = () => send(fr.result); fr.readAsDataURL(f); };
+  pl.onclick = async () => { const d = await luGet(x); if (d) luDark(d, x.title); };
+  c.querySelector(".del").onclick = async () => { if (!confirm(`«${x.title}» و صدایش پاک شود؟`)) return; lu.items = lu.items.filter((y) => y !== x); await luSave(); };
+  return c;
+}
+async function luSave(quiet) {
+  if (!quiet) $("luMsg").textContent = "صبر کنید…";
+  try { lu = await stCall("/lullabies/save", { items: lu.items.filter((x) => x.title.trim()) }); if (!quiet) { $("luMsg").textContent = "✔ ذخیره شد."; luDraw(); } }
+  catch (e) { $("luMsg").textContent = stErr(e); if (quiet) throw e; }
+}
+$("luNew").onclick = () => { const x = { id: "l" + Math.random().toString(36).slice(2, 10), title: "لالایی", audio: false }; lu.items.unshift(x); $("luList").prepend(luCard(x)); $("luList").querySelector("input").select(); };
+$("luSave").onclick = () => luSave();
+gate.then(luLoad);
 
 /* The 7-day analysis: only counting, no judging. */
 function insight(data, all, info) {

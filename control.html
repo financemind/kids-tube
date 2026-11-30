@@ -158,6 +158,7 @@ const GAMES = {
   loudsoft: { name: "بلند و آرام", e: "🔊", loud: true, draw: "emoji", emojis: ["🔊", "🤫"], only: ["red", "green"], sound: "note", hint: "دایناسور خوابیده یا خوابش می‌آید؟ بلند یا آرام بگو." },
   drum: { name: "طبل", e: "🥁", beat: "tap", only: [], hint: "با تپش قلب روی طبل بزن: تام… تام… تام…" },
   clap: { name: "دست بزن", e: "👏", beat: "clap", only: [], hint: "گوشی را روی میز بگذار و با چشمک ستاره دست بزن." },
+  trace: { name: "جاده را بکش", e: "✏️", trace: true, only: [], hint: "با انگشت از ستاره روی جاده برو تا دایره. ماشین روی تلویزیون دنبالت می‌آید!" },
   pose: { name: "مثل من حرکت کن", e: "🙌", pose: true, only: [], hint: "گوشی را رو به اتاق بگذارید، ۲ تا ۳ متر دورتر، که همهٔ بدنش دیده شود. حرکت را خود گوشی می‌بیند." },
   hunt: { name: "گنج رنگی", e: "🔍", cam: true, honk: "✓ پیدا کرد", draw: "emoji", emojis: ["", "", "", ""], sound: "bell", hint: "دوربین را رو به چیزی بگیرید که آورده؛ رنگش را خودش می‌بیند." },
 };
@@ -190,6 +191,7 @@ async function listenTv() {
   const es = new EventSource(NT.base + "/rtc/listen?t=" + encodeURIComponent(r.body.ticket));
   es.onmessage = (e) => {
     let m; try { m = JSON.parse(e.data); } catch (err) { return; }
+    if (m.type === "trace-path" && window.onTracePath) return window.onTracePath(m); // the road for "draw the road"
     if (m.type !== "view" || !Array.isArray(m.icons)) return;
     if (m.kind && m.kind !== kind && GAMES[m.kind]) { kind = m.kind; build(); } // the TV moved to another game: follow it
     tvIcons = m.icons; showTv();
@@ -223,6 +225,7 @@ function build() {
   if (g.beat) beatSense(main, g.beat);
   if (g.cam) camColor(main);
   if (g.pose) poseSense(main);
+  if (g.trace) traceSense(main);
   if (g.tilt) tilt(main, g);
   if (g.blow) blow(main, g);
   if (g.shake) shake(main, g);
@@ -481,6 +484,51 @@ function camColor(main) { // the camera looks at what the child brought; its col
     step();
   };
 }
+/* Draw the road: the same road as on the TV, big on the phone. Where his finger
+   is near the road, the furthest point reached along it is sent to the TV (a
+   number from 0 to 1), a few times a second; the TV moves the car there. Only
+   forward along the road counts, and only near where he already is, so a
+   finger that jumps to the end doesn't finish it. */
+function traceSense(main) {
+  const d = panel(main, `<svg id="trPad" viewBox="0 0 100 60" style="width:100%;max-width:640px;aspect-ratio:5/3;background:#eaf7ff;border-radius:18px;touch-action:none">
+    <path id="trRoad" stroke="#d9c39a" stroke-width="11" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path id="trInk" stroke="#2a9d4b" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle id="trGoal" r="4.5" fill="#2a9d4b"/><circle id="trStart" r="4.5" fill="#f6c90e"/><circle id="trDot" r="3" fill="#e63946"/></svg>
+    <p class="note" id="trSay" style="text-align:center">منتظر تلویزیون…</p>`, true);
+  let pts = [], at = 0, n = -1, sent = -1, last = 0;
+  const svg = d.querySelector("svg");
+  window.onTracePath = (m) => {
+    if (m.n === n) return;
+    n = m.n; at = 0; sent = -1;
+    const road = d.querySelector("#trRoad"); road.setAttribute("d", m.d);
+    const L = road.getTotalLength(); pts = Array.from({ length: 121 }, (_, i) => road.getPointAtLength(L * i / 120));
+    d.querySelector("#trStart").setAttribute("cx", pts[0].x); d.querySelector("#trStart").setAttribute("cy", pts[0].y);
+    d.querySelector("#trGoal").setAttribute("cx", pts[120].x); d.querySelector("#trGoal").setAttribute("cy", pts[120].y);
+    draw(); d.querySelector("#trSay").textContent = "از ستارهٔ زرد شروع کن ⭐";
+  };
+  const draw = () => {
+    d.querySelector("#trInk").setAttribute("d", pts.slice(0, at + 1).map((p, i) => `${i ? "L" : "M"}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(" "));
+    if (pts[at]) { d.querySelector("#trDot").setAttribute("cx", pts[at].x); d.querySelector("#trDot").setAttribute("cy", pts[at].y); }
+  };
+  const send = (force) => {
+    const now = Date.now();
+    if (at === sent || (!force && now - last < 120)) return;
+    last = now; sent = at; NT.call("/rtc", { to: "tv", msg: { type: "trace", p: at / 120, n } });
+  };
+  const move = (e) => {
+    if (!pts.length) return;
+    const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 100, y = (e.clientY - r.top) / r.height * 60;
+    let best = -1, bd = 9; // near the road (9 units) and not far ahead of where he is
+    for (let i = at; i <= Math.min(120, at + 12); i++) { const dd = Math.hypot(pts[i].x - x, pts[i].y - y); if (dd < bd) { bd = dd; best = i; } }
+    if (best > at) { at = best; draw(); send(at === 120); if (at === 120) { buzz(60); beep([784, 1047, 1319], "sine", 0.3, 0.2); d.querySelector("#trSay").textContent = "آفرین! رسیدی 🎉"; } }
+  };
+  svg.addEventListener("pointerdown", (e) => { e.preventDefault(); svg.setPointerCapture(e.pointerId); move(e); });
+  svg.addEventListener("pointermove", (e) => { if (e.buttons || e.pointerType === "touch") move(e); });
+  const again = setInterval(() => { if (!pts.length) NT.call("/rtc", { to: "tv", msg: { type: "trace-hi" } }); else send(true); }, 1500); // keep asking until the TV answers
+  stops.push(() => { clearInterval(again); window.onTracePath = null; });
+  NT.call("/rtc", { to: "tv", msg: { type: "trace-hi" } }); // ask the TV for the road
+}
+
 /* The move game: the front camera watches the child across the room; a small
    body-tracking model runs here on the phone, and only the move goes to the TV
    as a colour (yellow hands up, green arms out, blue sitting, red standing).

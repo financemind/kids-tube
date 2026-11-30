@@ -583,13 +583,21 @@ function taper() {
   const week = Math.max(0, Math.floor((new Date() - start) / (7 * 86400000)));
   return Math.pow(cfg().taperPerWeek || 0.7, week);
 }
+/* Which shows fit the child's stage (same numbers as the games: 1 18-24 months,
+   2 about 2, 3 about 2.5-3, 4 about 3, ...). A judgment, not from a source: songs
+   and the calmest shows first, stories later, fast action shows last. Under 18
+   months (stage 0) there are no videos at all. Shows not listed: stage 3. */
+const SHOW_STAGE = { songs: 1, babyeinstein: 1, sesame: 2, bing: 2, sarahduck: 2, puffin: 2, lego: 2,
+  peppa: 3, bluey: 3, postman: 3, carebears: 3, moomin: 3, danieltiger: 3, blippi: 3, numberblocks: 3, paw: 4, blaze: 4 };
 function score(v) {
   const c = showOf(v.show), k = cfg();
   if (!c || (c.limit && !allowed(c))) return 0;
+  if (stageNow() < (SHOW_STAGE[c.key] ?? 3)) return 0; // not yet for his stage
   if (((vwatch[dayKey(1)] || {})[v.id] || 0) >= (k.videoRestMinutes || 10) * 60) return 0; // rest a day
   let w = Math.pow(0.5, recentMinutes(vwatch, v.id) / (k.videoHalfMinutes || 10));
   w *= Math.pow(0.5, recentMinutes(watch, c.key) / (k.showHalfMinutes || 20));
   if (c.limit) w *= taper();
+  if (stageNow() <= 2) w *= 1 + ((c.traits || {}).music || 0) / 2; // the youngest: songs first
   if (c.dated || v.dated) w *= k.datedWeight ?? 0.35; // shows made long ago: less often, or never when datedWeight is 0 (tools/update_videos.py, DATED)
   return w;
 }
@@ -623,7 +631,9 @@ function isBedtime() {
 /* Games: parents can switch the games part off, or single games (server, family settings). */
 const gamesCfg = () => (others && others.games) || { enabled: false, off: [] }; // games stay off until a parent switches them on
 // The little dinosaur and the treasure hunt have their own cards and switches: the games switch does not hide them.
-const gameOn = (kind) => FREE_TEST || ((kind === "pet" || kind === "hunt" || gamesCfg().enabled) && !(gamesCfg().off || []).includes(kind)); // localhost: every game (see FREE_TEST)
+const stageNow = () => gamesCfg().stage ?? 4; // the child's stage, set by the parents (games.js, GAME_STAGE; SHOW_STAGE below)
+const stageOk = (kind) => !window.GAME_STAGE || (GAME_STAGE[kind] ?? 1) <= stageNow();
+const gameOn = (kind) => stageOk(kind) && (FREE_TEST || ((kind === "pet" || kind === "hunt" || gamesCfg().enabled) && !(gamesCfg().off || []).includes(kind))); // localhost: every game the stage allows (see FREE_TEST)
 /* On this computer (localhost) the app is for testing: no time limits, no
    night, so games and videos can always be tried. Add ?rules to the address
    to test the real limits, the night screens and the parents' game switches here. */
@@ -695,7 +705,12 @@ const fullList = () => dailyList(pageTopic() ? pageTopic().key : null, (cfg().si
 const currentList = () => fullList().filter((v) => !seenToday(v.id)).slice(0, cfg().size || 12);
 function dailyList(topicKey = null, want = null) {
   const seen = new Set(), pool = [], only = topicKey && topicByKey(topicKey);
-  const add = (v, show) => { if (!seen.has(v.id)) { seen.add(v.id); pool.push({ ...v, show }); } };
+  const maxLimited = cfg().limitedMaxSec || 900; // the shows to watch less: only their short videos
+  const add = (v, show) => {
+    if (seen.has(v.id)) return;
+    const c = showOf(show); if (c && c.limit && !(v.sec && v.sec <= maxLimited)) return;
+    seen.add(v.id); pool.push({ ...v, show });
+  };
   if (only) for (const v of only.videos) add(v, v.show);
   else {
     for (const c of data.categories) for (const v of c.videos) add(v, c.key);
@@ -719,17 +734,21 @@ function dailyList(topicKey = null, want = null) {
     perShow[v.show] = (perShow[v.show] || 0) + 1;
     const cap = (s) => (showOf(s).limit ? (k.perLessShow || 1) : (k.perShow || 2));
     cands = cands.filter((x) => (perShow[x.v.show] || 0) < cap(x.v.show));
+    if (showOf(v.show).limit) cands = cands.filter((x) => !showOf(x.v.show).limit); // one video a day from all of them together
   };
-  // The limited shows are ones he loves (Peppa Pig, PAW Patrol, Blaze): while a show is
-  // under its time limit it always gets at least one place, somewhere in the first ten.
+  // The limited shows are ones he loves but should watch less (Peppa Pig, PAW Patrol,
+  // Blaze): together they get one place a day, a short video (limitedMaxSec), from
+  // the one he has watched least lately (the score already lowers recently watched
+  // shows), so it changes from day to day.
   const must = [];
-  if (!only) for (const c of data.categories.filter((x) => x.limit)) {
-    const its = cands.filter((x) => x.v.show === c.key);
-    if (!its.length) continue; // over its time limit (score 0), so not today
-    let r = rnd() * its.reduce((a, x) => a + x.w, 0), pick = its[its.length - 1];
-    for (const x of its) if ((r -= x.w) <= 0) { pick = x; break; }
-    cands.splice(cands.indexOf(pick), 1);
-    must.push(pick.v); note(pick.v);
+  if (!only) {
+    const its = cands.filter((x) => showOf(x.v.show).limit);
+    if (its.length) { // none when all are over their time limit
+      let r = rnd() * its.reduce((a, x) => a + x.w, 0), pick = its[its.length - 1];
+      for (const x of its) if ((r -= x.w) <= 0) { pick = x; break; }
+      cands.splice(cands.indexOf(pick), 1);
+      must.push(pick.v); note(pick.v);
+    }
   }
   while (list.length < size - must.length && cands.length) {
     // Weighted draw: a higher score means a better chance; balance() keeps the day's mix.
@@ -862,6 +881,7 @@ function renderStories() {
   $("restText").textContent = "یک قصه انتخاب کن، چشم‌هایت را ببند و گوش کن.";
   $("todayTopic").hidden = true;
   const box = $("storyList");
+  if (window.lullabyButtons) lullabyButtons(box); // lullabies in a parent's voice, played with the screen dark (lullaby.js)
   if (window.myStoryButtons) myStoryButtons(box, MOON_BADGE); // his own stories first
   for (const st of nightStories()) {
     const b = document.createElement("button");
@@ -886,6 +906,14 @@ function renderGrid() {
   const st = renderBudget();
   lastMode = st.mode;
   $("grid").innerHTML = "";
+  if (stageNow() === 0) { // under 18 months: no videos or games at all, just a friendly "let's play together"
+    $("rest").hidden = false; $("home").classList.add("resting"); $("storyList").innerHTML = ""; $("todayTopic").hidden = true;
+    $("rest").className = "rest break"; $("restScene").innerHTML = SLIDE_SCENE;
+    $("restTitle").textContent = "بیا با هم بازی کنیم!"; $("restText").textContent = "تلویزیون برای وقتی است که بزرگ‌تر شدی.";
+    if ($("restMission")) $("restMission").innerHTML = "";
+    if (window.lullabyButtons && lullabyButtons($("storyList"))) $("restText").textContent = "یک لالایی بزنید؛ صفحه تاریک می‌شود و فقط صدا پخش می‌شود."; // for the parent: sound only
+    return;
+  }
   $("rest").hidden = st.mode === "watch";
   $("home").classList.toggle("resting", st.mode !== "watch");
   if (st.mode !== "watch") {
@@ -937,7 +965,7 @@ function renderGrid() {
   // Noyan's own stories, made by a parent from a real day (mystory.js).
   if (window.myStoryCard) myStoryCard($("grid"));
   // The channels, first: Noyan picks a channel, and its videos play by themselves.
-  $("grid").prepend(...CHANNELS.map(channelCard));
+  $("grid").prepend(...CHANNELS.filter((ch) => channelNow(ch.key).length).map(channelCard)); // only channels with something for today (few for the youngest)
   for (const v of (CHANNELS.length ? [] : currentList())) {
     const b = document.createElement("button");
     b.className = "video";
@@ -1078,6 +1106,17 @@ function pausedCover() {
   $("cover").querySelector("button").onclick = () => { logAction("play"); player.playVideo(); };
 }
 
+/* A test: some shows played a little slower (daily.slowShows, e.g. {"paw": 0.75}).
+   YouTube allows only its own speeds (0.25, 0.5, 0.75, 1, …); the voices keep
+   their pitch. Seconds watched still count in real time (the clock doesn't slow). */
+function slowDown() {
+  try {
+    const want = (cfg().slowShows || {})[playingCat && playingCat.key] || 1;
+    const rates = player.getAvailablePlaybackRates ? player.getAvailablePlaybackRates() : [want];
+    const rate = rates.reduce((a, r) => (Math.abs(r - want) < Math.abs(a - want) ? r : a), 1);
+    if (player.getPlaybackRate && player.getPlaybackRate() !== rate) player.setPlaybackRate(rate);
+  } catch (e) {}
+}
 function onState(e) {
   const S = YT.PlayerState;
   clearInterval(tick);
@@ -1088,6 +1127,7 @@ function onState(e) {
     if (storyMode) storyCover(); else $("cover").hidden = true; // a story: only the sound, the picture stays hidden
     setPlayIcon(true);
     ensureSound();
+    slowDown();
     tick = setInterval(onTick, 1000);
     return;
   }
@@ -1710,9 +1750,10 @@ else Promise.all([fetch("videos.json", { cache: "no-cache" }).then((r) => r.json
   renderGrid();
 });
 </script>
-<script src="games.js?v=29"></script><!-- raise v whenever games.js changes, so TVs never keep an old copy -->
+<script src="games.js?v=32"></script><!-- raise v whenever games.js changes, so TVs never keep an old copy -->
 <script src="mystory.js?v=1"></script>
-<script src="toys.js?v=1"></script><!-- the same for mystory.js -->
+<script src="toys.js?v=1"></script>
+<script src="lullaby.js?v=1"></script><!-- the same for mystory.js -->
 <script src="https://www.youtube.com/iframe_api"></script>
 </body>
 </html>

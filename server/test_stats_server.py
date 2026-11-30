@@ -304,6 +304,29 @@ class ServerTest(unittest.TestCase):
         self.assertIn("Pages: exactly 2", sent["messages"][0]["content"])
         self.assertNotIn("image", json.dumps(sent))  # only the parent's words go to Claude
 
+    def test_lullabies(self):
+        parent = self.signup()
+        _, p = self.post("/api/pair/new")
+        self.post("/api/pair/approve", {"code": p["code"]}, parent)
+        tv = self.post("/api/pair/wait", {"pair": p["pair"]})[1]["token"]
+        self.assertEqual(self.post("/api/lullabies", {}, tv)[1], {"items": []})
+        items = {"items": [{"id": "lala", "title": "لالالالا گل لاله"}, {"id": "moon", "title": "ماه"}]}
+        self.assertEqual(self.post("/api/lullabies/save", items, tv)[0], 403)  # only a parent
+        self.post("/api/lullabies/save", items, parent)
+        self.assertEqual(self.post("/api/lullabies/upload", {"id": "lala", "data": "data:image/png;base64,AA"}, parent)[0], 400)
+        self.assertTrue(self.post("/api/lullabies/upload", {"id": "lala", "data": "data:audio/webm;base64,AA"}, parent)[1]["items"][0]["audio"])
+        self.assertEqual(self.post("/api/lullabies/media", {"id": "lala"}, tv)[1]["data"], "data:audio/webm;base64,AA")
+        self.post("/api/lullabies/save", {"items": items["items"][1:]}, parent)  # the first one goes, with its recording
+        self.assertEqual(self.post("/api/lullabies/media", {"id": "lala"}, tv)[0], 404)
+
+    def test_child_stage(self):
+        parent = self.signup()
+        self.assertEqual(self.post("/api/games", {"enabled": True, "off": []}, parent)[1]["games"]["stage"], 4)  # the default
+        self.assertEqual(self.post("/api/games", {"enabled": True, "off": [], "stage": 1}, parent)[1]["games"]["stage"], 1)
+        self.assertEqual(self.post("/api/games", {"enabled": True, "off": ["car"]}, parent)[1]["games"]["stage"], 1)  # kept when not sent
+        for bad in (7, -1, "2", True):
+            self.assertEqual(self.post("/api/games", {"enabled": True, "off": [], "stage": bad}, parent)[0], 400)
+
     def test_toy_cupboard_and_missions(self):
         parent = self.signup()
         _, p = self.post("/api/pair/new")
@@ -335,11 +358,11 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.post("/api/plan", {"day": "2026-11-22", "turns": 4, "minutes": 15, "bedtime": 1861}, parent)[0], 400)
         _, pl = self.post("/api/plan", {"day": "2026-11-22", "turns": 4, "minutes": 15}, parent)
         self.assertNotIn("bedtime", pl["plans"]["2026-11-22"])  # back to the usual time
-        self.assertEqual(self.post("/api/sync", {"device": "tv", "resetSeen": 0, "data": {}}, tv)[1]["games"], {"enabled": False, "off": []})
+        self.assertEqual(self.post("/api/sync", {"device": "tv", "resetSeen": 0, "data": {}}, tv)[1]["games"], {"enabled": False, "off": [], "stage": 4})
         self.assertEqual(self.post("/api/games", {"enabled": True, "off": ["car"]}, tv)[0], 403)
         self.assertEqual(self.post("/api/games", {"enabled": "yes", "off": []}, parent)[0], 400)
         self.assertEqual(self.post("/api/games", {"enabled": False, "off": ["car", "car", "simon"]}, parent)[0], 200)
-        self.assertEqual(self.post("/api/sync", {"device": "tv", "resetSeen": 0, "data": {}}, tv)[1]["games"], {"enabled": False, "off": ["car", "simon"]})
+        self.assertEqual(self.post("/api/sync", {"device": "tv", "resetSeen": 0, "data": {}}, tv)[1]["games"], {"enabled": False, "off": ["car", "simon"], "stage": 4})
 
     def test_game_scores_reach_the_report(self):
         parent = self.signup()

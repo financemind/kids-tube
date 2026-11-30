@@ -165,14 +165,25 @@ const PICK = [
   ["cook", cookPickArt], ["photo", photoPickArt], ["climb", climbPickArt],
   ["simon", `<svg viewBox="0 0 200 100">${["#e63946", "#2a9d4b", "#f6c90e", "#2f7fe0"].map((c, i) => `<circle cx="${30 + i * 47}" cy="50" r="20" fill="${c}" opacity="${i === 1 ? 1 : .4}"/>`).join("")}</svg>`],
   ["music", musicPickArt], ["sounds", soundsPickArt], ["bubbles", bubblesPickArt], ["hide", hidePickArt],
-  ["tower", towerPickArt], ["train", trainPickArt], ["candles", candlesPickArt], ["tree", treePickArt], ["mpath", mpathPickArt], ["pose", posePickArt],
+  ["tower", towerPickArt], ["train", trainPickArt], ["candles", candlesPickArt], ["tree", treePickArt], ["mpath", mpathPickArt], ["pose", posePickArt], ["trace", tracePickArt],
   ["album", albumPickArt],
 ];
 window.PICK_KINDS = PICK.map(([kind]) => kind);
+/* The child's stage (set by the parents; 4 when not set): a game shows only from
+   its stage on. 0 under 18 months (no TV at all), 1 18-24 months (a parent holds
+   the remote and plays along), 2 any key works, 3 the colour keys mean
+   something, 4 the phone is the controller, 5 numbers, 6 letters (none yet).
+   Free-play games, where any key does something nice, come first. */
+window.GAME_STAGE = {
+  balloons: 1, bubbles: 1, music: 1, paint: 1, dress: 1, tower: 1, album: 1, pet: 1, candles: 1, tree: 1, sounds: 1,
+  colors: 3, feed: 3, simon: 3, cook: 3, train: 3, photo: 3, hide: 3,
+  car: 4, catch: 4, maze: 4, puzzle: 4, pairs: 4, pose: 4, trace: 4, mpath: 4, hunt: 4, climb: 4, story: 4, sizes: 4,
+  count: 5,
+};
 const PICK_VID = { balloons: "game", colors: "game-colors", count: "game-count", feed: "game-feed", simon: "game-simon", pet: "game-pet", car: "game-car", maze: "game-maze", puzzle: "game-puzzle", pairs: "game-pairs", sizes: "game-sizes",
   catch: "game-catch", paint: "game-paint", story: "game-story", dress: "game-dress", cook: "game-cook", photo: "game-photo", climb: "game-climb",
   music: "game-music", sounds: "game-sounds", bubbles: "game-bubbles", hide: "game-hide", tower: "game-tower", train: "game-train", album: "game-album", hunt: "game-hunt", candles: "game-candles", tree: "game-tree",
-  pose: "game-pose", freeze: "game-freeze", tempo: "game-tempo", loudsoft: "game-loudsoft", drum: "game-drum", clap: "game-clap" };
+  pose: "game-pose", trace: "game-trace", freeze: "game-freeze", tempo: "game-tempo", loudsoft: "game-loudsoft", drum: "game-drum", clap: "game-clap" };
 /* The games come in groups: music on its own, counting and thinking, moving,
    animals and stories, making things. The games card opens the groups; a group
    opens its games; after a game it comes back to the same group. */
@@ -181,7 +192,7 @@ const GAME_GROUPS = [
   ["think", "🔢", "شمردن و فکر", ["colors", "count", "sizes", "puzzle", "pairs", "climb", "maze"]],
   ["move", "🏃", "حرکت", ["pose", "balloons", "car", "catch", "bubbles", "candles", "tree"]],
   ["world", "🐾", "حیوان‌ها و قصه", ["feed", "photo", "hide", "story", "train"]],
-  ["make", "🎨", "ساختن", ["paint", "dress", "cook", "tower", "album"]],
+  ["make", "🎨", "ساختن", ["trace", "paint", "dress", "cook", "tower", "album"]],
 ];
 let lastGroup = null;
 const groupOn = (kind) => (MUSIC_GAMES.some(([k]) => k === kind) ? gameOn("mpath") : gameOn(kind)); // the music path games share one switch
@@ -245,7 +256,7 @@ function playGame(kind) {
   ({ colors: colorsRound, count: countRound, feed: feedRound, simon: simonStart, pet: petStart, car: carStart, maze: mazeStart, puzzle: puzzleStart, pairs: pairsStart, sizes: sizesStart,
     catch: catchStart, paint: paintStart, story: storyStart, dress: dressStart, cook: cookStart, photo: photoStart, climb: climbStart,
     music: musicStart, sounds: soundsStart, bubbles: bubblesStart, hide: hideStart, tower: towerStart, train: trainStart, album: albumStart, hunt: huntStart, candles: candlesStart, tree: treeStart,
-    pose: poseStart, freeze: freezeStart, tempo: tempoStart, loudsoft: loudStart, drum: drumStart, clap: drumStart })[kind]();
+    pose: poseStart, trace: traceStart, freeze: freezeStart, tempo: tempoStart, loudsoft: loudStart, drum: drumStart, clap: drumStart })[kind]();
 }
 const later = (fn, ms) => { if (game) game.timers.push(setTimeout(() => { if (game) fn(); }, ms)); };
 const pickOther = (n, last) => { let x; do x = Math.floor(Math.random() * n); while (x === last && n > 1); return x; };
@@ -267,7 +278,7 @@ function gameColor(c) {
   ({ colors: colorsKey, count: countKey, feed: feedKey, simon: simonKey, pet: petKey, car: carKey, maze: mazeKey, puzzle: puzzleKey, pairs: pairsKey, sizes: sizesKey,
     catch: catchKey, paint: paintKey, story: storyKey, dress: dressKey, cook: cookKey, photo: photoKey, climb: climbKey,
     music: musicKey, sounds: soundsKey, bubbles: bubblesKey, hide: hideKey, tower: towerKey, train: trainKey, album: albumKey, hunt: huntKey, candles: candlesKey, tree: treeKey,
-    pose: poseKey, freeze: freezeKey, tempo: tempoKey, loudsoft: loudKey, drum: drumKey, clap: drumKey })[game.kind](c);
+    pose: poseKey, trace: traceKey, freeze: freezeKey, tempo: tempoKey, loudsoft: loudKey, drum: drumKey, clap: drumKey })[game.kind](c);
 }
 
 /* ---- Find the colour ---- */
@@ -921,6 +932,7 @@ function phonePopBubble() { // a blow at the phone pops the lowest bubble, whate
 }
 async function phoneHook(kind) {
   if (!game || game.kind !== kind || game.phoneHooked) return;
+  if (typeof gamesCfg === "function" && (gamesCfg().stage ?? 4) < 2) return; // under 2: a parent holds the remote, no phone
   game.phoneHooked = true;
   const qr = document.createElement("div");
   qr.className = "carqr"; qr.id = "carqr";
@@ -984,6 +996,7 @@ window.gameArrow = (key) => {
   if (!game) return false;
   const c = MAZE_KEYS[key];
   if (game.kind === "maze") { if (!game.busy) mazeKey(c); return true; }
+  if (game.kind === "trace") { if (key === "ArrowRight" || key === "ArrowLeft") traceKey("green"); return true; } // a parent moves it along
   if (["car", "catch"].includes(game.kind)) { if (c === "red" || c === "green") gameColor(c); return true; }
   return false;
 };
@@ -2257,6 +2270,94 @@ function treeShake() {
   if (++game.round >= 2) later(() => endGame(true), 2600); else later(treeRound, 2800);
 }
 function treeKey() { treeShake(); }
+
+/* ---- Draw the road (like the lines and paths in his activity book) ----
+   The phone shows a wide road from a star to a circle; he follows it with a
+   finger, and on the TV a car (or a plane, a bus…) drives along the road as far
+   as his finger has got, drawing his line. Going off the road just pauses the
+   car: nothing is "wrong". Six roads, from straight to curved to zigzag. The
+   phone works out how far along he is and sends only that number. Without a
+   phone, a parent moves the car with the right arrow or the green key. */
+document.head.insertAdjacentHTML("beforeend", `<style>
+.game.trace { background: linear-gradient(#bfe6ff, #eaf7ff 70%, #cdeeb6 70%); }
+.trroom { position: absolute; inset: 70px 3vw 120px; display: grid; place-items: center; }
+.trroom svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.trroom .rider { transition: transform .12s linear; }
+.trroom .rider.yay > g { animation: hop .45s ease-out 3; }
+</style>`);
+const TRACE_ROADS = [ // in a 100 × 60 box, from the star (left) to the circle (right)
+  { d: "M10 30 H90", who: "car" },
+  { d: "M10 22 H90", who: "bus" },
+  { d: "M10 40 Q50 8 90 40", who: "plane" },
+  { d: "M10 30 Q30 10 50 30 T90 30", who: "car" },
+  { d: "M10 40 L30 18 L50 40 L70 18 L90 40", who: "fire" },
+  { d: "M10 45 C25 5 45 5 50 30 S75 55 90 15", who: "plane" },
+];
+const TRACE_RIDER = {
+  car: `<g transform="translate(-9 -7)"><rect x="1" y="5" width="16" height="6" rx="2" fill="#2f7fe0"/><path d="M4 5 L6 1 H12 L14 5 Z" fill="#7fb6ef"/><circle cx="5" cy="12" r="2.2" fill="#333"/><circle cx="13" cy="12" r="2.2" fill="#333"/></g>`,
+  bus: `<g transform="translate(-10 -8)"><rect x="0" y="2" width="20" height="10" rx="2" fill="#f6c90e"/><rect x="2" y="4" width="4" height="3" fill="#bfe6ff"/><rect x="8" y="4" width="4" height="3" fill="#bfe6ff"/><rect x="14" y="4" width="4" height="3" fill="#bfe6ff"/><circle cx="5" cy="13" r="2.2" fill="#333"/><circle cx="15" cy="13" r="2.2" fill="#333"/></g>`,
+  fire: `<g transform="translate(-10 -8)"><rect x="0" y="4" width="20" height="8" rx="2" fill="#e63946"/><rect x="13" y="1" width="6" height="5" rx="1" fill="#e63946"/><path d="M1 3 H12" stroke="#ccc" stroke-width="1.6"/><circle cx="5" cy="13" r="2.2" fill="#333"/><circle cx="15" cy="13" r="2.2" fill="#333"/></g>`,
+  plane: `<g transform="translate(-10 -6)"><path d="M1 6 Q10 3 19 6 Q10 9 1 6 Z" fill="#fff" stroke="#8892a8" stroke-width=".6"/><path d="M8 6 L5 0 H8 L12 6 Z M8 6 L5 12 H8 L12 6 Z M2 6 L0 2 H2 L4 6 Z" fill="#e8590c"/></g>`,
+};
+function tracePickArt() {
+  return `<svg viewBox="0 0 200 150"><rect width="200" height="150" rx="14" fill="#eaf7ff"/><path d="M25 110 Q70 30 110 80 T180 60" stroke="#c9b28a" stroke-width="22" fill="none" stroke-linecap="round"/>
+    <path d="M25 110 Q70 30 110 80" stroke="#2a9d4b" stroke-width="6" fill="none" stroke-linecap="round" stroke-dasharray="4 0"/>
+    <g transform="translate(110 78) scale(2.4)">${TRACE_RIDER.car}</g><circle cx="180" cy="60" r="9" fill="#2a9d4b"/></svg>`;
+}
+function traceStart() {
+  game.round = -1; traceRound();
+  traceListen();
+  const prevStop = game.stop; game.stop = () => { if (game.traceEs) game.traceEs.close(); if (prevStop) prevStop(); };
+}
+async function traceListen() { // the phone's finger: how far along the road (0 to 1)
+  const g = game, r = await NT.call("/rtc/ticket", { role: "tv" });
+  if (game !== g || !r.ok) return;
+  const es = new EventSource(NT.base + "/rtc/listen?t=" + encodeURIComponent(r.body.ticket));
+  g.traceEs = es;
+  es.onmessage = (e) => {
+    let m; try { m = JSON.parse(e.data); } catch (err) { return; }
+    if (game !== g) return es.close();
+    if (m.type === "trace-hi") traceSend();
+    if (m.type === "trace" && typeof m.p === "number" && m.n === g.round) traceTo(Math.max(0, Math.min(1, m.p)));
+  };
+  es.onerror = () => { es.close(); if (game === g) setTimeout(traceListen, 3000); };
+}
+function traceSend() { if (game && game.road) NT.call("/rtc", { to: "phone", msg: { type: "trace-path", d: game.road.d, n: game.round } }); }
+function traceRound() {
+  game.round++; game.busy = false; game.p = 0;
+  game.road = TRACE_ROADS[game.round % TRACE_ROADS.length];
+  $("sky").innerHTML = `<div class="trroom"><svg viewBox="0 0 100 60">
+    <path d="${game.road.d}" stroke="#d9c39a" stroke-width="9" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="${game.road.d}" stroke="#fff" stroke-width=".8" fill="none" stroke-dasharray="2 2.5" opacity=".8"/>
+    <path id="trDone" d="${game.road.d}" stroke="#2a9d4b" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path id="trPath" d="${game.road.d}" fill="none" stroke="none"/>
+    <circle id="trEnd" r="4" fill="#2a9d4b"/><path id="trStar" d="${starPath(0, 0, 4.5)}" fill="#f6c90e"/>
+    <g id="trRider" class="rider">${TRACE_RIDER[game.road.who]}</g></svg></div>`;
+  const path = $("trPath"), len = path.getTotalLength(), a = path.getPointAtLength(0), b = path.getPointAtLength(len);
+  game.len = len;
+  $("trStar").setAttribute("transform", `translate(${a.x} ${a.y})`); $("trEnd").setAttribute("cx", b.x); $("trEnd").setAttribute("cy", b.y);
+  $("trDone").style.strokeDasharray = `0 ${len}`;
+  traceTo(0);
+  traceSend();
+  keyIcons(["", `<path d="M10 20 H28 M22 13 L29 20 L22 27" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`, "", ""]);
+}
+function traceTo(p) {
+  if (!game || game.busy || p < game.p) return;
+  game.p = p;
+  const path = $("trPath"); if (!path) return;
+  const L = game.len * p, pt = path.getPointAtLength(L), ahead = path.getPointAtLength(Math.min(game.len, L + 0.5));
+  let ang = Math.atan2(ahead.y - pt.y, ahead.x - pt.x) * 180 / Math.PI;
+  if (game.road.who !== "plane") ang = Math.max(-35, Math.min(35, ang)); // cars stay the right way up
+  $("trRider").setAttribute("transform", `translate(${pt.x} ${pt.y}) rotate(${ang})`);
+  $("trDone").style.strokeDasharray = `${L} ${game.len}`;
+  if (p >= 0.97) traceWin();
+}
+function traceKey(c) { if (game && !game.busy && (c === "green" || c === "yellow")) traceTo(Math.min(1, game.p + 0.1)); }
+function traceWin() {
+  game.busy = true; game.rounds++;
+  $("trRider").classList.add("yay"); happy();
+  if (game.rounds >= TRACE_ROADS.length) later(() => endGame(true), 1800); else later(traceRound, 2000);
+}
 
 /* ---- Move like this (the phone's camera checks) ----
    The TV shows a big stick figure: hands up, arms out, or sit down. The phone,
