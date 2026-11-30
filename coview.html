@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1d2b4f">
+<title>تماشا با هم</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<style>
+/* Watching together: the parent's phone, next to the child, while a video
+   plays on the TV. It reads what the TV is playing (the TV already reports
+   it every few seconds, /api/live) and shows a short, open question at the
+   start, the middle and the end of each video. Nothing is sent to the TV. */
+[hidden] { display: none !important; }
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { min-height: 100vh; background: radial-gradient(ellipse at 50% 0%, #2c3f80, #14204a 70%); color: #fff;
+  font: 16px/1.6 system-ui, sans-serif; padding: max(12px, env(safe-area-inset-top)) 16px max(18px, env(safe-area-inset-bottom)); }
+header { display: flex; align-items: center; gap: 10px; }
+header h1 { margin: 0; font-size: 21px; flex: 1; }
+header a { color: #fff; text-decoration: none; background: rgba(255, 255, 255, .14); border-radius: 12px; padding: 7px 11px; font-size: 14px; }
+.status { margin: 6px 0 14px; opacity: .85; font-size: 14px; min-height: 1.6em; }
+.status a { color: #ffd23f; }
+.now { display: flex; gap: 12px; align-items: center; background: rgba(255, 255, 255, .08); border-radius: 18px; padding: 10px; }
+.now img { width: 112px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 10px; background: #0003; flex: none; }
+.now b { display: block; font-size: 15px; line-height: 1.4; max-height: 2.8em; overflow: hidden; }
+.now small { opacity: .75; }
+.bar { position: relative; height: 8px; border-radius: 99px; background: rgba(255, 255, 255, .15); margin: 14px 4px 4px; }
+.bar i { position: absolute; inset: 0 auto 0 0; border-radius: 99px; background: #6fd3ff; width: 0; transition: width 1s linear; }
+.bar u { position: absolute; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; background: #1d2b4f; border: 3px solid #f6c90e; }
+.bar u.done { background: #f6c90e; }
+.q { margin-top: 18px; background: #fff; color: #1d2b4f; border-radius: 24px; padding: 20px 18px 16px; box-shadow: 0 8px 0 rgba(0, 0, 0, .25); }
+.q.wait { background: rgba(255, 255, 255, .08); color: #fff; box-shadow: none; text-align: center; }
+.q .tag { font-size: 13px; font-weight: 700; opacity: .65; }
+.q .text { font-size: 27px; font-weight: 800; line-height: 1.45; margin: 6px 0 10px; }
+.q .tip { font-size: 14px; opacity: .75; margin: 0 0 14px; }
+.q .btns { display: flex; gap: 10px; }
+.q button { flex: 1; font: 700 17px/1 system-ui, sans-serif; border: 0; border-radius: 16px; padding: 15px 10px; }
+.q .ok { background: #3bb273; color: #fff; }
+.q .other { background: #e8ecf7; color: #1d2b4f; flex: .7; }
+.q.pop { animation: pop .45s ease-out; }
+@keyframes pop { 0% { transform: scale(.92); opacity: 0; } 100% { transform: none; opacity: 1; } }
+.how { margin-top: 22px; font-size: 14px; opacity: .8; }
+.how summary { cursor: pointer; font-weight: 700; }
+.how ul { padding-right: 20px; margin: 8px 0; }
+.count { text-align: center; margin-top: 14px; font-size: 14px; opacity: .85; }
+</style>
+</head>
+<body>
+<header><h1>👀 تماشا با هم</h1><a href="parents.html">پنل</a></header>
+<p class="status" id="status">در حال وصل شدن…</p>
+<div id="nowBox" hidden>
+  <div class="now"><img id="thumb" alt=""><div><b id="title" dir="auto"></b><small id="when"></small></div></div>
+  <div class="bar" id="bar"><i id="fill"></i></div>
+</div>
+<div id="qBox"></div>
+<p class="count" id="count"></p>
+<details class="how">
+  <summary>این صفحه چه کار می‌کند؟</summary>
+  <ul>
+    <li>وقتی تلویزیون فیلم پخش می‌کند، اینجا سه سؤال کوتاه می‌آید: اول فیلم، وسط و آخر.</li>
+    <li>سؤال را آرام بپرسید و صبر کنید. هر جوابی خوب است.</li>
+    <li>اگر جواب نداد، خودتان یک جواب کوتاه بدهید و ادامه بدهید.</li>
+    <li>در یک آزمایش، بچه‌های ۳ ساله‌ای که پدر و مادرشان موقع تماشا این‌طور سؤال می‌پرسیدند، قصه و کلمه‌های فیلم را بهتر فهمیدند (Strouse و همکاران، ۲۰۱۳). متن سؤال‌ها از ماست، نه از آن مطالعه.</li>
+  </ul>
+</details>
+<script src="auth.js"></script>
+<script src="questions.js?v=2"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const fa = (n) => String(n).replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[d]);
+const say = (html) => { $("status").innerHTML = html; };
+const store = {
+  get(k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+};
+const PART = { start: "اول فیلم", mid: "وسط فیلم", end: "آخر فیلم" };
+const SHOW = { bluey: "بلوئی", peppa: "پپا", paw: "سگ‌های نگهبان", blaze: "بلیز", bing: "بینگ", sesame: "کوچهٔ سسمی", numberblocks: "نامبربلاکس",
+  blippi: "بلیپی", lego: "ساختن لگو", songs: "آهنگ", babyeinstein: "بیبی انیشتین", sarahduck: "سارا و اردک", danieltiger: "دنیل ببره", puffin: "جزیرهٔ پافین", postman: "پستچی پت" };
+
+// Questions written from each video's own captions (a few videos so far); the rest get the show's general ones.
+let VQ = {};
+fetch("video-questions.json?v=2").then((r) => r.json()).then((j) => { VQ = j || {}; vid = null; tick(); }).catch(() => {});
+let vid = null, qs = [], done = new Set(), shown = -1, lastLive = null, serverSkew = 0;
+
+// When each question comes, in seconds from the start of the video.
+function marks(d) {
+  if (qs.length && qs.every((q) => typeof q.at === "number")) return qs.map((q) => q.at); // written for this video: its own moments
+  if (!d) return [30, 180, Infinity];
+  const start = Math.min(Math.max(25, d * 0.15), d * 0.3), end = Math.max(d * 0.9, d - 20);
+  return qs.length === 2 ? [start, end] : [start, d * 0.5, end];
+}
+function newVideo(v) {
+  vid = v.v; done = new Set(); shown = -1;
+  const own = VQ[v.v];
+  qs = own ? own.qs.map((q) => ({ part: q.part, text: q.text, at: q.at, own: true, i: 0, list: [q.text, ...(q.alt ? [q.alt] : []), ...COVIEW_Q.GENERIC[q.part]] }))
+    : COVIEW_Q.forVideo(v.v, v.s, v.d).map((q) => ({ ...q, i: q.list.indexOf(q.text) }));
+  $("thumb").src = `https://i.ytimg.com/vi/${encodeURIComponent(v.v)}/mqdefault.jpg`;
+  $("title").textContent = v.title || "";
+  const bar = $("bar"); bar.querySelectorAll("u").forEach((u) => u.remove());
+}
+function drawMarks(d) {
+  const bar = $("bar");
+  if (!d) return;
+  if (!bar.querySelector("u")) marks(d).forEach((m, i) => { const u = document.createElement("u"); u.style.left = Math.min(100, (m / d) * 100) + "%"; u.dataset.i = i; bar.appendChild(u); });
+  bar.querySelectorAll("u").forEach((u) => u.classList.toggle("done", done.has(+u.dataset.i)));
+}
+// The question due now: the latest one whose time has come and that is not done yet.
+function due(t, d, over) {
+  const m = marks(d);
+  let k = -1;
+  m.forEach((at, i) => { if ((t >= at || over) && !done.has(i)) k = i; });
+  return k;
+}
+function drawQuestion(k, t, d) {
+  const box = $("qBox");
+  if (k < 0) {
+    const m = marks(d), next = m.findIndex((at, i) => !done.has(i) && at > t);
+    const left = next >= 0 && isFinite(m[next]) ? Math.max(1, Math.round((m[next] - t) / 60)) : 0;
+    box.innerHTML = `<div class="q wait"><div class="text" style="font-size:19px">${next < 0 ? "سؤال‌های این فیلم تمام شد 🌟" : "فعلاً بگذارید ببیند."}</div>
+      <p class="tip">${next < 0 ? "فیلم بعدی که شروع شود، سؤال‌های تازه می‌آیند." : left ? `سؤال بعدی حدود ${fa(left)} دقیقهٔ دیگر.` : "سؤال بعدی آخر فیلم می‌آید."}</p></div>`;
+    shown = -1; return;
+  }
+  if (shown === k && box.querySelector(".text")) return;
+  const q = qs[k];
+  box.innerHTML = `<div class="q pop"><div class="tag">${PART[q.part]} · سؤال ${fa(k + 1)} از ${fa(qs.length)}${q.own && q.i < 2 ? " · از روی همین فیلم" : " · سؤال کلی"}</div>
+    <div class="text"></div><p class="tip">آرام بپرسید و صبر کنید. هر جوابی خوب است.</p>
+    <div class="btns"><button class="ok" type="button">✓ پرسیدم</button><button class="other" type="button">↻ یکی دیگر</button></div></div>`;
+  box.querySelector(".text").textContent = q.list[q.i] || q.text;
+  box.querySelector(".ok").onclick = () => { done.add(k); countUp(); shown = -1; tick(); };
+  box.querySelector(".other").onclick = () => { q.i = (q.i + 1) % q.list.length; box.querySelector(".text").textContent = q.list[q.i];
+    box.querySelector(".tag").textContent = box.querySelector(".tag").textContent.replace(/ · (از روی همین فیلم|سؤال کلی)$/, q.own && q.i < 2 ? " · از روی همین فیلم" : " · سؤال کلی"); };
+  if (shown !== k && navigator.vibrate) navigator.vibrate(60);
+  shown = k;
+}
+function today() { const d = new Date(); return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); }
+function countUp() {
+  const c = JSON.parse(store.get("coview.count") || "{}");
+  const n = c.day === today() ? c.n + 1 : 1;
+  store.set("coview.count", JSON.stringify({ day: today(), n }));
+  showCount();
+}
+function showCount() {
+  const c = JSON.parse(store.get("coview.count") || "{}");
+  $("count").textContent = c.day === today() && c.n ? `امروز ${fa(c.n)} سؤال پرسیدید 👏` : "";
+}
+
+// Where the video is now: the TV's last report plus the time since then.
+function tick() {
+  const d = lastLive;
+  if (!d) return;
+  const playing = d.state === "video";
+  if (playing && d.v !== vid) newVideo(d);
+  if (!vid) return;
+  const over = !playing || d.v !== vid; // the video ended or the TV moved on: the end question is due
+  const t = (d.t || 0) + (playing && d.playing ? Math.max(0, (Date.now() + serverSkew - d.at) / 1000) : 0);
+  const dur = d.d || 0;
+  $("nowBox").hidden = false;
+  $("fill").style.width = dur ? Math.min(100, (over ? 100 : (t / dur) * 100)) + "%" : "0";
+  $("when").textContent = (SHOW[d.s] ? SHOW[d.s] + " · " : "") + (over ? "تمام شد" : d.playing ? "در حال پخش" : "مکث");
+  drawMarks(dur);
+  drawQuestion(due(t, dur, over), t, dur);
+}
+async function poll() {
+  if (!NT.base) { say("این صفحه روی این کامپیوتر به سرور وصل نیست."); return; }
+  if (!NT.token()) { say('اول با گوشی وارد حساب خانواده شوید: <a href="account.html">ورود</a>'); return; }
+  const r = await NT.call("/live/status");
+  if (r.status === 403) { say('این صفحه برای پدر و مادر است. در این گوشی با حساب پدر و مادر وارد شوید: <a href="account.html">ورود</a>'); return; }
+  if (r.ok && r.body) {
+    serverSkew = (r.body.now || Date.now()) - Date.now();
+    const list = Object.values(r.body.devices || {}).sort((a, b) => b.at - a.at);
+    const tv = list.find((d) => d.state === "video") || list[0] || null;
+    lastLive = tv;
+    if (!tv) say("الان هیچ تلویزیونی برنامه را باز ندارد.");
+    else if (tv.state === "video") say(`وصل است به «${tv.label || "تلویزیون"}».`);
+    else if (vid) say("فیلم تمام شد. اگر سؤال آخر مانده، الان وقتش است.");
+    else say("تلویزیون الان فیلم پخش نمی‌کند. وقتی فیلم شروع شد، سؤال‌ها اینجا می‌آیند.");
+    tick();
+  } else say("به سرور وصل نشد. دوباره امتحان می‌کنم…");
+  setTimeout(poll, document.hidden ? 15000 : 4000);
+}
+// Keep the screen on while watching, where the phone allows it.
+async function stayAwake() { try { if (navigator.wakeLock && !document.hidden) await navigator.wakeLock.request("screen"); } catch (e) {} }
+document.addEventListener("visibilitychange", stayAwake);
+setInterval(tick, 1000);
+showCount(); stayAwake(); poll();
+</script>
+</body>
+</html>

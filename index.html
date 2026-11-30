@@ -1254,6 +1254,8 @@ function nextVideo() {
   return null;
 }
 function finish() {
+  // A picture question about this video first, if it has one (pick.js); then this runs again and goes on.
+  if (!storyMode && window.pickDue && pickDue(playingId)) { locked = true; clearInterval(tick); player.pauseVideo(); setPlayIcon(false); return showPick(playingId, finish); }
   logAction("end");
   savePos(playingId, 0); // next time it starts from the beginning
   locked = true; clearInterval(tick);
@@ -1647,6 +1649,7 @@ $("gameHome").onclick = leaveGame;
 document.querySelectorAll(".keys .k").forEach((k) => k.onclick = () => gameColor(k.classList[1]));
 function onColor(c) {
   if (window.bookColor && window.bookColor(c)) return;
+  if (window.pickColor && window.pickColor(c)) return; // the picture question after a video (pick.js)
   if (!$("game").hidden) return gameColor(c);
   if (c === "yellow" && window.toyMissionSay && toyMissionSay()) return; // break time: say the toy mission again (toys.js)
   const press = (b) => { if (b && focusables().includes(b)) b.click(); };
@@ -1767,7 +1770,8 @@ else Promise.all([fetch("videos.json", { cache: "no-cache" }).then((r) => r.json
 <script src="games.js?v=32"></script><!-- raise v whenever games.js changes, so TVs never keep an old copy -->
 <script src="mystory.js?v=1"></script>
 <script src="toys.js?v=1"></script>
-<script src="lullaby.js?v=1"></script><!-- the same for mystory.js -->
+<script src="lullaby.js?v=1"></script>
+<script src="pick.js?v=1"></script><!-- the same for mystory.js -->
 <script src="https://www.youtube.com/iframe_api"></script>
 </body>
 </html>

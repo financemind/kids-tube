@@ -1,0 +1,688 @@
+{
+ "e8ULi9CC6os": {
+  "show": "bluey",
+  "d": 420,
+  "qs": [
+   {
+    "part": "start",
+    "at": 95,
+    "text": "بابای بلوئی چرا هی می‌گه وای کمرم؟",
+    "alt": "بینگو توی کیسهٔ جلوی بابا چه حسی داره؟",
+    "note": "1:15-1:30 Dad pretends to be pregnant with Bingo in the papoose: 'oh my back, rub my feet, I need to sit down'"
+   },
+   {
+    "part": "mid",
+    "at": 195,
+    "text": "بینگو چی‌کار کرد که بابا گفت آخ؟",
+    "alt": "فکر می‌کنی بابای بلوئی خسته شده؟",
+    "note": "3:00 'soon you'll feel the baby kicking' - Bingo kicks, Dad says 'ow'"
+   },
+   {
+    "part": "end",
+    "at": 395,
+    "text": "آخرش نی‌نی به دنیا اومد! همه چه حسی داشتن؟",
+    "alt": "تو اگه یه نی‌نی داشتی، اسمشو چی می‌ذاشتی؟",
+    "note": "6:00-6:30 'hooray', Bluey names the baby, Mum: 'well done honey, she's beautiful'"
+   }
+  ],
+  "pick": {
+   "answer": "carrier",
+   "others": [
+    "teapot",
+    "carrot",
+    "key"
+   ]
+  }
+ },
+ "vAdXLDVkjVA": {
+  "show": "bluey",
+  "d": 420,
+  "qs": [
+   {
+    "part": "start",
+    "at": 115,
+    "text": "بابای بلوئی روی چی نشسته؟ چه رنگیه؟",
+    "alt": "تو هم دوست داری روی توپ گنده بپری؟",
+    "note": "1:30-1:45 Dad sits on a giant green yoga ball for his back; kids bounce 'Boing! Boing!'"
+   },
+   {
+    "part": "mid",
+    "at": 268,
+    "text": "بینگو چی شد؟ فکر می‌کنی ناراحته؟",
+    "alt": "بابا خیلی تند بازی کرد؟ تو بودی چی می‌گفتی؟",
+    "note": "4:00-4:15 Raiders game: ball rolls at kids, 'Oof', Dad: 'game over... walk it off'; 4:45 Bingo says Dad plays too rough"
+   },
+   {
+    "part": "end",
+    "at": 380,
+    "text": "بینگو با پارس بلندش به بابا چی گفت؟",
+    "alt": "وقتی یکی خیلی محکم باهات بازی می‌کنه، تو چی می‌گی؟",
+    "note": "6:00-6:15 Dad tests 'is this rough OK?', Bingo barks 'Ruff! Too rough', Dad: 'Now I know'"
+   }
+  ],
+  "pick": {
+   "answer": "ball",
+   "others": [
+    "shoe",
+    "banana",
+    "clock"
+   ]
+  }
+ },
+ "KE7ASOPpb0E": {
+  "show": "bing",
+  "d": 446,
+  "qs": [
+   {
+    "part": "start",
+    "at": 125,
+    "text": "سولا چرا گوشی گذاشته رو گوشش؟",
+    "alt": "تو صدای بلند دوست داری یا نه؟",
+    "note": "1:45-2:00 Sula wears ear muffs: 'I don't like noisy fireworks, my ear muffs make them quiet'"
+   },
+   {
+    "part": "mid",
+    "at": 290,
+    "text": "بینگ چرا ترسید؟ چه حسی داشت؟",
+    "alt": "فلاپ چطوری می‌تونه کمکش کنه؟",
+    "note": "4:30-4:45 a big bang outside; 'Bing needs a little quiet... too loud... make them stop, Flop'"
+   },
+   {
+    "part": "end",
+    "at": 415,
+    "text": "فلاپ برای گوش‌های بینگ چی درست کرد؟",
+    "alt": "تو هم وقتی صدا خیلی بلنده، گوشتو می‌گیری؟",
+    "note": "6:30-6:45 Bing retells: super loud bang scared him, Flop made him special ear gloves"
+   }
+  ],
+  "pick": {
+   "answer": "earmuffs",
+   "others": [
+    "bucket",
+    "apple",
+    "leaf"
+   ]
+  }
+ },
+ "zrUxj1J74y4": {
+  "show": "bing",
+  "d": 447,
+  "qs": [
+   {
+    "part": "start",
+    "at": 80,
+    "text": "بینگ سوار چی شده؟ تا کجا میره بالا؟",
+    "alt": "تو هم تاب‌بازی دوست داری؟",
+    "note": "1:00-1:15 Bing on the big swing, hands holding tight, Flop pushes: 'whoosh, whoosh'"
+   },
+   {
+    "part": "mid",
+    "at": 215,
+    "text": "بینگ منتظر نوبتشه. چه حسی داره؟",
+    "alt": "بیا با هم تا ده بشمریم!",
+    "note": "3:15-3:30 Pando counts to ten slowly on the swing; Bing: 'hurry up Pando, you're counting too slow'"
+   },
+   {
+    "part": "end",
+    "at": 415,
+    "text": "چرا تاب خورد به بینگ؟",
+    "alt": "وقتی یکی تاب می‌خوره، ما کجا وایمیستیم؟",
+    "note": "6:30-6:45 Bing retells: he ran in front of the swing and it hit him; 'even if it's your turn you can't run in front of a swing'"
+   }
+  ],
+  "pick": {
+   "answer": "swing",
+   "others": [
+    "sock",
+    "fish",
+    "key"
+   ]
+  }
+ },
+ "e4PjDsWJ3jY": {
+  "show": "bing",
+  "d": 445,
+  "qs": [
+   {
+    "part": "start",
+    "at": 110,
+    "text": "بینگ داره چی می‌سازه؟",
+    "alt": "کوکو رنگین‌کمونشو با چه رنگی شروع کرد؟",
+    "note": "1:15-1:45 Bing builds a tower as tall as Flop; Coco makes a block rainbow starting with purple"
+   },
+   {
+    "part": "mid",
+    "at": 260,
+    "text": "برج بینگ چی شد؟ بینگ چه حسی داره؟",
+    "alt": "تو هم تا حالا برجت خراب شده؟ چی‌کار کردی؟",
+    "note": "4:00-4:15 trying to make Charlie laugh, the tower falls: 'oh my tower, it wasn't finished... you have broke it'"
+   },
+   {
+    "part": "end",
+    "at": 410,
+    "text": "بینگ و کوکو آخرش با هم چی ساختن؟",
+    "alt": "تو دوست داری با کی برج بسازی؟",
+    "note": "6:30-6:45 Bing retells: they made a rainbow tower together, knocked it down, 'more fun making rainbow towers with Coco'"
+   }
+  ],
+  "pick": {
+   "answer": "blocks",
+   "others": [
+    "umbrella",
+    "banana",
+    "flower"
+   ]
+  }
+ },
+ "BH7S6HQNr9M": {
+  "show": "paw",
+  "d": 721,
+  "qs": [
+   {
+    "part": "start",
+    "at": 170,
+    "text": "کتابخونه چه مشکلی داره؟",
+    "alt": "تو کتاب قصه دوست داری؟ کدومشو؟",
+    "note": "2:30-2:45 a truck of new King Pothar books is coming but 'the library shelves are full'; crew will build new shelves"
+   },
+   {
+    "part": "mid",
+    "at": 360,
+    "text": "چرا نمی‌شه قفسه رو بلندتر ساخت؟",
+    "alt": "حالا رابل و دوستاش کجا قفسه می‌سازن؟",
+    "note": "5:00-6:00 a taller shelf would be too close to the beehive; idea: build tunnels down underground; Ranger Rose approves"
+   },
+   {
+    "part": "end",
+    "at": 660,
+    "text": "رابل و دوستاش زیر زمین چی ساختن؟",
+    "alt": "اگه تو یه تونل گنج داشتی، توش چی می‌ذاشتی؟",
+    "note": "10:15-10:45 books shelved in the new underground library tunnels; 'our job here is done, or should I say dug'"
+   }
+  ],
+  "pick": {
+   "answer": "books",
+   "others": [
+    "sock",
+    "drum",
+    "balloon"
+   ]
+  }
+ },
+ "PkwwTMdAQqM": {
+  "show": "paw",
+  "d": 730,
+  "qs": [
+   {
+    "part": "start",
+    "at": 75,
+    "text": "رایدر و سگ‌ها تو آسمون چی دیدن؟",
+    "alt": "تو تا حالا شب ستاره‌ها رو نگاه کردی؟",
+    "note": "0:45-1:00 looking at the Big Dipper, a 'star' falls - it looks like a spaceship headed for Adventure Bay"
+   },
+   {
+    "part": "mid",
+    "at": 360,
+    "text": "چیس چطوری گاوه رو آورد پایین؟",
+    "alt": "فکر می‌کنی گاوه چطوری رفت اون بالا؟",
+    "note": "5:30-5:55 Chase uses his zipline suction cup to get Betina the cow down from a floating bubble; 'now I know what a pancake feels like'"
+   },
+   {
+    "part": "end",
+    "at": 665,
+    "text": "آدم فضایی کوچولو پیش کی برگشت؟",
+    "alt": "وقتی دلت برای مامان تنگ میشه، چه حسی داری؟",
+    "note": "10:15-10:45 the little alien misses his mom; Rocky fixed the spaceship and it flies off"
+   }
+  ],
+  "pick": {
+   "answer": "ufo",
+   "others": [
+    "banana",
+    "boot",
+    "teapot"
+   ]
+  }
+ },
+ "zmISTB0iSQU": {
+  "show": "postman",
+  "d": 801,
+  "qs": [
+   {
+    "part": "start",
+    "at": 100,
+    "text": "تو اون جعبهٔ شیشه‌ای چی بود؟",
+    "alt": "تو تا حالا مارمولک دیدی؟",
+    "note": "1:15-1:30 Pat looks closely in the glass tank: 'It's a gecko. He's called George'"
+   },
+   {
+    "part": "mid",
+    "at": 330,
+    "text": "جورج کجا رفت؟ پستچی پت چی‌کار می‌کنه؟",
+    "alt": "فکر می‌کنی جورج کجا قایم شده؟",
+    "note": "4:30 'George has escaped'; 5:15-5:30 Pat: 'let's look around, he can't have gone far'"
+   },
+   {
+    "part": "end",
+    "at": 765,
+    "text": "میرا وقتی جورج رو دید چه حسی داشت؟",
+    "alt": "چارلی اول می‌ترسید. آخرش چی گفت؟",
+    "note": "12:15-12:30 Mira meets George: 'you're beautiful'; Charlie: 'he's tickling, he's not scary at all'"
+   }
+  ],
+  "pick": {
+   "answer": "gecko",
+   "others": [
+    "stool",
+    "drum",
+    "sandwich"
+   ]
+  }
+ },
+ "xm0ulfMy2-o": {
+  "show": "sesame",
+  "d": 1604,
+  "qs": [
+   {
+    "part": "start",
+    "at": 185,
+    "text": "المو کوکی رو نخواست. کوکی مانستر چه حسی داشت؟",
+    "alt": "تو تا حالا شده یه چیزی رو نخوای؟ چی گفتی؟",
+    "note": "2:30-3:00 Elmo says he is full and doesn't want a cookie; Cookie Monster can't understand it."
+   },
+   {
+    "part": "mid",
+    "at": 665,
+    "text": "کوکی مانستر به المو چی گفت؟",
+    "alt": "وقتی کوکی مانستر گفت ببخشید، المو چه حسی داشت؟",
+    "note": "10:45 Cookie Monster says sorry to Elmo: he should have listened when Elmo said no."
+   },
+   {
+    "part": "end",
+    "at": 1560,
+    "text": "وقتی یه چیز تازه یاد می‌گیری، چه رقصی می‌کنی؟",
+    "alt": "اشمودل آخرش چی آورد که قرمز بود؟",
+    "note": "25:15-25:45 Schmoodle brings a picture of Elmo (red), then Elmo does the happy dance for learning something new."
+   }
+  ],
+  "pick": {
+   "answer": "cookie",
+   "others": [
+    "boot",
+    "umbrella",
+    "clock"
+   ]
+  }
+ },
+ "VrTfmsIq_Rk": {
+  "show": "numberblocks",
+  "d": 270,
+  "qs": [
+   {
+    "part": "start",
+    "at": 20,
+    "text": "سه دکمه‌ش گم شده! به نظرت کجا افتاده؟",
+    "alt": "تو تا حالا چیزی گم کردی؟ چیکار کردی؟",
+    "note": "0:00-0:15 Three has lost one of her red juggling-ball buttons and asks One for help."
+   },
+   {
+    "part": "mid",
+    "at": 160,
+    "text": "تو عکس، سه چند تا دکمه داشت؟",
+    "alt": "به نظرت دکمه یه ساعت بعد کجا رفت؟",
+    "note": "2:15-2:30 Ten's photo shows Three with three buttons, one with jam on it."
+   },
+   {
+    "part": "end",
+    "at": 255,
+    "text": "دکمه کجا چسبیده بود؟",
+    "alt": "سه وقتی دکمه‌ش رو پیدا کرد چه حسی داشت؟",
+    "note": "3:45-4:00 The button came off when they bumped into each other and stuck on with jam; 'accidents happen'."
+   }
+  ],
+  "pick": {
+   "answer": "button",
+   "others": [
+    "carrot",
+    "drum",
+    "leaf"
+   ]
+  }
+ },
+ "QsbL2IKMcWE": {
+  "show": "blippi",
+  "d": 1795,
+  "qs": [
+   {
+    "part": "start",
+    "at": 190,
+    "text": "رنگ‌های بلیپی چی شد؟",
+    "alt": "بلیپی وقتی دید رنگ‌هاش رفته چه حسی داشت؟",
+    "note": "2:45-3:10 After the tunnel Blippi's colours are gone (wrong train car); Ava says they must get them back before the station."
+   },
+   {
+    "part": "mid",
+    "at": 1095,
+    "text": "بلیپی و سا مسابقه رو بردن! جایزه‌شون چی بود؟",
+    "alt": "تو تونل یه خفاش اومد! به نظرت بلیپی ترسید؟",
+    "note": "16:45-18:15 Bat in the tunnel, then Blippi and Sa win the race with the train; mystery prize is a toy steam engine."
+   },
+   {
+    "part": "end",
+    "at": 1725,
+    "text": "یادته امروز بلیپی مثل چی حرکت می‌کرد؟",
+    "alt": "تو هم می‌خوای مثل قطار چوچو کنی؟",
+    "note": "28:30-28:45 Recap: they learned to move like a locomotive, train whistles, being a conductor, carrying passengers and cargo."
+   }
+  ],
+  "pick": {
+   "answer": "train",
+   "others": [
+    "apple",
+    "sock",
+    "fish"
+   ]
+  }
+ },
+ "9uHFH5l-uTg": {
+  "show": "blippi",
+  "d": 866,
+  "qs": [
+   {
+    "part": "start",
+    "at": 175,
+    "text": "میکا یه ماهی گرفت! ماهیه چه رنگی بود؟",
+    "alt": "تو تا حالا قایق دیدی؟ چه شکلی بود؟",
+    "note": "2:15-2:45 Meekah finds the fishing boat toy and reels in an orange fish to show Blippi."
+   },
+   {
+    "part": "mid",
+    "at": 460,
+    "text": "زیردریایی رفت زیر آب. قایق ماهیگیری چی شد؟",
+    "alt": "به نظرت چرا یکی رفت پایین، یکی موند رو آب؟",
+    "note": "7:00-7:30 Sink or float down the slide: the submarine sinks, the fishing boat floats."
+   },
+   {
+    "part": "end",
+    "at": 805,
+    "text": "بلیپی و میکا امروز چه بازی‌ای کردن؟",
+    "alt": "تو حموم کدوم اسباب‌بازیت رو آب می‌مونه؟",
+    "note": "13:15 Blippi and Meekah say goodbye after the sink-or-float game and the submarine song."
+   }
+  ],
+  "pick": {
+   "answer": "submarine",
+   "others": [
+    "key",
+    "balloon",
+    "clock"
+   ]
+  }
+ },
+ "OJo07arb350": {
+  "show": "sarahduck",
+  "d": 405,
+  "qs": [
+   {
+    "part": "start",
+    "at": 60,
+    "text": "اگه ستاره دنباله‌دار ببینی، چه آرزویی می‌کنی؟",
+    "alt": "سارا و اردک امشب می‌خوان چی ببینن؟",
+    "note": "0:15-0:45 News says shooting stars tonight; if you see one you can make a wish (but don't tell it)."
+   },
+   {
+    "part": "mid",
+    "at": 205,
+    "text": "سارا و اردک با کی حرف زدن؟",
+    "alt": "به نظرت سیارهٔ ونوس چه شکلیه؟",
+    "note": "3:00-3:15 They meet Planet Venus (after Moon); Sarah tells her she is very pretty."
+   },
+   {
+    "part": "end",
+    "at": 385,
+    "text": "سارا چه آرزویی کرد؟",
+    "alt": "ستاره‌ها رو دیدن، به نظرت چه حسی داشتن؟",
+    "note": "6:00-6:15 The shooting stars come ('It's working'); asked what she wished for: 'more wishes'."
+   }
+  ],
+  "pick": {
+   "answer": "telescope",
+   "others": [
+    "banana",
+    "bucket",
+    "drum"
+   ]
+  }
+ },
+ "VF3u7bO-pEk": {
+  "show": "lego",
+  "d": 333,
+  "qs": [
+   {
+    "part": "start",
+    "at": 50,
+    "text": "والتر تا حالا لگو بازی نکرده بود. بلو چیکار کرد؟",
+    "alt": "تو با لگو چی می‌سازی؟",
+    "note": "0:15-0:45 Blue got a Lego set for his birthday; Walter has never played with Legos, Blue offers to show him."
+   },
+   {
+    "part": "mid",
+    "at": 200,
+    "text": "چند تا آبی تیره شمردن؟ بیا با هم بشمریم!",
+    "alt": "به نظرت اول چرا لگوها رو رنگ به رنگ جدا کردن؟",
+    "note": "2:15-3:15 They sort blocks by colour, then count: one yellow, one white, two green, three dark blue."
+   },
+   {
+    "part": "end",
+    "at": 305,
+    "text": "بلو و والتر بعدش کجا رفتن؟",
+    "alt": "دایناسوره بزرگ شد! تو هم دوست داری بسازی؟",
+    "note": "4:30-5:00 The dinosaur is 'enormous'; Walter thanks Blue, then they go to the park."
+   }
+  ],
+  "pick": {
+   "answer": "dino",
+   "others": [
+    "teapot",
+    "shoe",
+    "flower"
+   ]
+  }
+ },
+ "PIWYVP6hBEM": {
+  "show": "songs",
+  "d": 127,
+  "qs": [
+   {
+    "part": "start",
+    "at": 30,
+    "text": "وقتی صورتت کثیف می‌شه، چیکار می‌کنیم؟",
+    "alt": "بیا مثل آهنگ لپ‌هامونو بشوریم!",
+    "note": "0:00-0:30 'When our face is dirty, what do we do? We wash our face'; scrub song for cheeks."
+   },
+   {
+    "part": "end",
+    "at": 120,
+    "text": "حالا صورتت تمیزه! چه حسی داره؟",
+    "alt": "تو صبح‌ها صورتتو با کی می‌شوری؟",
+    "note": "1:30-1:45 'Then we rinse... Ah, all clean.'"
+   }
+  ],
+  "pick": {
+   "answer": "soap",
+   "others": [
+    "key",
+    "carrot",
+    "balloon"
+   ]
+  }
+ },
+ "SsN0lhhnLCA": {
+  "show": "peppa",
+  "d": 690,
+  "qs": [
+   {
+    "part": "start",
+    "at": 125,
+    "text": "کباب‌پز بابا خوکه چی شد؟",
+    "alt": "وقتی آتیش شد، باید چیکار کنیم؟",
+    "note": "1:15-2:00 Daddy Pig's barbecue is on fire; Miss Rabbit's fire engine comes and Mummy Pig turns on the water, fire is out."
+   },
+   {
+    "part": "mid",
+    "at": 430,
+    "text": "بابا خوکه از هواپیما افتاد! مامان خوکه چیکار کرد؟",
+    "alt": "مامان خوکه اولش یه کم نگران بود. تو کی نگران می‌شی؟",
+    "note": "6:15-7:00 Mummy Pig is a bit worried about the parachute jump; Daddy Pig falls out, Mummy Pig jumps to rescue him."
+   },
+   {
+    "part": "end",
+    "at": 675,
+    "text": "مامان خوکه جام گرفت! پپا چه حسی داشت؟",
+    "alt": "مامان خوکه نمی‌تونست وایسته. آخرش چی شد؟",
+    "note": "10:15-11:15 Mummy Pig skis down the mountain and can't stop; she wins the cup, Peppa: 'my mummy is the best at skiing'."
+   }
+  ],
+  "pick": {
+   "answer": "fireengine",
+   "others": [
+    "sock",
+    "flower",
+    "clock"
+   ]
+  }
+ },
+ "rIhQs8sKIbI": {
+  "show": "postman",
+  "d": 3551,
+  "qs": [
+   {
+    "part": "start",
+    "at": 845,
+    "text": "جس جایزه گرفت! فکر می‌کنی چرا؟",
+    "alt": "تو تا حالا به کسی کمک کردی؟",
+    "note": "13:45-14:15 Greendale Pet Show: special prize to Jess for helping catch the guinea pig, find the sheep and Bonnie's ball; 'hip hip hooray'"
+   },
+   {
+    "part": "mid",
+    "at": 1720,
+    "text": "پستچی پت چطوری گوسفنده رو گرفت؟",
+    "alt": "تو دوست داری کابوی بشی؟",
+    "note": "27:45-28:45 Pat dressed as a cowboy blocks and catches the runaway sheep; 'you make the best cowboy ever'"
+   },
+   {
+    "part": "end",
+    "at": 3490,
+    "text": "همه برای تولد دکتر گیلبرتسون چی‌کار کردن؟",
+    "alt": "تو برای تولد مامان چه کادویی می‌دی؟",
+    "note": "57:00-58:15 surprise birthday tea: the children sing 'Happy birthday Dr. G' and she is given a fixed-up old car"
+   }
+  ],
+  "pick": {
+   "answer": "van",
+   "others": [
+    "banana",
+    "key",
+    "stool"
+   ]
+  }
+ },
+ "Kx7q23v1pPo": {
+  "show": "danieltiger",
+  "d": 990,
+  "qs": [
+   {
+    "part": "start",
+    "at": 262,
+    "text": "مارگارت بازیشونو ریخت به هم. دنیل چه حسی داره؟",
+    "alt": "تو بودی چی‌کار می‌کردی؟",
+    "note": "3:45-4:15 baby Margaret throws the cups and plates of the restaurant game on the floor; Daniel: 'Margaret messed it all up'; Mom: 'that is so frustrating'"
+   },
+   {
+    "part": "mid",
+    "at": 565,
+    "text": "دنیل چی شد؟ کی کمکش کرد؟",
+    "alt": "وقتی جاییت درد می‌گیره، کی کمکت می‌کنه؟",
+    "note": "9:00-9:20 Daniel trips over his car and hurts his ankle, calls Mom: 'it really hurts'"
+   },
+   {
+    "part": "end",
+    "at": 905,
+    "text": "دنیل چطوری به باباش گفت دوستت دارم؟",
+    "alt": "تو چطوری به مامان و بابا می‌گی دوستت دارم؟",
+    "note": "14:45-15:00 Love Day: Daniel gives Dad a squeezy hug, 'giving you a hug is my way of saying I love you'"
+   }
+  ],
+  "pick": {
+   "answer": "toothbrush",
+   "others": [
+    "key",
+    "drum",
+    "balloon"
+   ]
+  }
+ },
+ "ZG9SqDe-_zM": {
+  "show": "danieltiger",
+  "d": 3698,
+  "qs": [
+   {
+    "part": "start",
+    "at": 190,
+    "text": "دنیل چرا عصبانی شد؟",
+    "alt": "بیا با هم نفس عمیق بکشیم و تا چهار بشمریم!",
+    "note": "1:30-3:00 it rains so they can't play on the beach, 'that makes me so mad'; deep breath, count to four, 'I do feel calmer'"
+   },
+   {
+    "part": "mid",
+    "at": 2105,
+    "text": "توپ دنیل له شد. چه حسی داشت؟",
+    "alt": "اگه توپ تو له بشه، باهاش چی‌کار می‌کنی؟",
+    "note": "33:45-35:00 the ball gets squashed, 'very disappointing'; 'turn it around and find something good' - they play splat ball"
+   },
+   {
+    "part": "end",
+    "at": 3575,
+    "text": "ربات اِلنا شکست. اِلنا چه حسی داشت؟",
+    "alt": "وقتی یه چیزی رو اتفاقی می‌شکونی، چی می‌گی؟",
+    "note": "58:00-59:30 Daniel accidentally breaks Miss Elena's robot; she is sad; he says sorry, asks 'how can I help?' and they fix it"
+   }
+  ],
+  "pick": {
+   "answer": "robot",
+   "others": [
+    "carrot",
+    "key",
+    "stool"
+   ]
+  }
+ },
+ "mFBqYchuuPg": {
+  "show": "puffin",
+  "d": 84,
+  "qs": [
+   {
+    "part": "start",
+    "at": 20,
+    "text": "صدف رو بذاری دم گوشت، چی می‌شنوی؟",
+    "alt": "تو تا حالا صدف دیدی؟",
+    "note": "Captions nearly empty; based on title and the one line at 0:00: 'put your ear to a large spiral shell, you can hear the ocean waves'"
+   },
+   {
+    "part": "end",
+    "at": 80,
+    "text": "صدای دریا داداش کوچولوی اونا رو خوابوند. تو با چه صدایی خوابت می‌بره؟",
+    "alt": "بیا مثل موج دریا صدا دربیاریم: ششش!",
+    "note": "Captions nearly empty; 0:00 'the soothing sound of the sea has put Baba to sleep'; 1:15 'the most special seashell of all'"
+   }
+  ],
+  "pick": {
+   "answer": "shell",
+   "others": [
+    "shoe",
+    "clock",
+    "teapot"
+   ]
+  }
+ }
+}
