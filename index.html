@@ -409,7 +409,7 @@ function load(k) { if (PREVIEW) return memory.has(k) ? memory.get(k) : null; try
 const LOCAL_TEST = NT.local;
 const API = PREVIEW || !NT.base ? null : NT.base + "/sync";
 function parse(k) { try { return JSON.parse(load(k) || "{}") || {}; } catch (e) { return {}; } }
-const mine = { watch: parse("watch"), vwatch: parse("vwatch"), turnEnds: parse("turnEnds"), pos: parse("pos"), pet: parse("pet") }; // pet: the little dinosaur game
+const mine = { watch: parse("watch"), vwatch: parse("vwatch"), turnEnds: parse("turnEnds"), joined: parse("joined"), pos: parse("pos"), pet: parse("pet") }; // pet: the little dinosaur game
 /* Action log: every open, play, pause, home, end, time-up… with the time, the
    video and how long it was watched. Kept here until the server has it. */
 let logQueue = [];
@@ -465,7 +465,8 @@ combine();
 let syncing = false;
 let resetSeen = Number(load("resetSeen")) || 0;
 function wipe(ts, day) { // parents reset the time on the server: one day, or everything if no day
-  for (const k of ["watch", "vwatch", "turnEnds"]) { // resume positions stay
+  for (const k of ["watch", "vwatch", "turnEnds", "joined"]) { // resume positions stay
+    if (!mine[k]) mine[k] = {};
     if (day) delete mine[k][day]; else mine[k] = {};
     save(k, JSON.stringify(mine[k]));
   }
@@ -650,8 +651,9 @@ const FREE_TEST = NT.local && !new URLSearchParams(location.search).has("rules")
    doesn't get a few minutes and then a break. The day's total stays the same.
    Kept per day as the turn ends that are skipped (no break there). */
 let lastWatchAt = +(load("lastWatchAt") || 0);
-function skippedEnds() { try { const m = JSON.parse(load("joined") || "{}"); return new Set(m[dayKey()] || []); } catch (e) { return new Set(); } }
-function skipEnd(k) { const set = skippedEnds(); set.add(k); save("joined", JSON.stringify({ [dayKey()]: [...set] })); }
+// shared by all the family's devices through the server (like turnEnds), so the phone knows the TV joined them
+function skippedEnds() { return new Set([...((mine.joined || {})[dayKey()] || []), ...(((others.joined || {})[dayKey()]) || [])]); }
+function skipEnd(k) { const set = skippedEnds(); set.add(k); mine.joined = { [dayKey()]: [...set] }; save("joined", JSON.stringify(mine.joined)); sync(); }
 function timeState() {
   if (FREE_TEST) return { mode: "watch", turn: 0, left: turnSecs() };
   if (isBedtime()) return { mode: "bedtime", turn: turnCount() };

@@ -327,6 +327,13 @@ class ServerTest(unittest.TestCase):
         for bad in (7, -1, "2", True):
             self.assertEqual(self.post("/api/games", {"enabled": True, "off": [], "stage": bad}, parent)[0], 400)
 
+    def test_joined_turns_are_shared(self):
+        tok = self.signup()
+        day = "2026-12-1"
+        self.post("/api/sync", {"device": "tv", "resetSeen": 0, "data": {"watch": {day: {"bluey": 3800}}, "joined": {day: [1, "x", 99]}}}, tok)
+        _, body = self.post("/api/sync", {"device": "phone", "resetSeen": 0, "data": {}}, tok)
+        self.assertEqual(body["joined"], {day: [1]})  # the phone learns the TV joined the first turn end (bad values dropped)
+
     def test_number_class(self):
         parent = self.signup()
         _, p = self.post("/api/pair/new")

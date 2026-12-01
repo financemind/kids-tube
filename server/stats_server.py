@@ -338,7 +338,7 @@ def do_reset(fid, day):
     with lock:
         devices = read_json(fam_path(fid, "stats.json"), {})
         for d in devices.values():
-            for name in ("watch", "vwatch", "turnEnds"):
+            for name in ("watch", "vwatch", "turnEnds", "joined"):
                 d.get(name, {}).pop(day, None)
         write_json(fam_path(fid, "stats.json"), devices)
         write_json(fam_path(fid, "reset"), {"at": at, "day": day})
@@ -867,8 +867,19 @@ def clean_ends(raw):
     return out
 
 
+def clean_joined(raw):
+    """Turn ends a device skipped today (a small leftover joined the next turn): day -> [1..10]."""
+    out = {}
+    if isinstance(raw, dict):
+        for day in sorted((d for d in raw if isinstance(d, str) and DAY.match(d)), reverse=True)[:3]:
+            vals = raw[day]
+            if isinstance(vals, list):
+                out[day] = sorted({int(v) for v in vals[:10] if isinstance(v, int) and not isinstance(v, bool) and 1 <= v <= 10})
+    return out
+
+
 def others(devices, me):
-    total = {"watch": {}, "vwatch": {}, "turnEnds": {}, "pos": {}, "pet": {}}
+    total = {"watch": {}, "vwatch": {}, "turnEnds": {}, "joined": {}, "pos": {}, "pet": {}}
     for dev, d in devices.items():
         if dev == me:
             continue
@@ -883,6 +894,8 @@ def others(devices, me):
         for vid, p in d.get("pos", {}).items():
             if vid not in total["pos"] or p["at"] > total["pos"][vid]["at"]:
                 total["pos"][vid] = p
+        for day, ks in d.get("joined", {}).items():
+            total["joined"][day] = sorted(set(total["joined"].get(day, [])) | set(ks))
         for day, ends in d.get("turnEnds", {}).items():
             t = total["turnEnds"].setdefault(day, [])
             for i, v in enumerate(ends):
@@ -897,7 +910,7 @@ def sync(fid, body):
     device, data = body["device"], body.get("data") or {}
     label = body.get("label")
     mine = {"watch": clean_counts(data.get("watch")), "vwatch": clean_counts(data.get("vwatch")),
-            "turnEnds": clean_ends(data.get("turnEnds")), "pos": clean_pos(data.get("pos")), "pet": clean_pet(data.get("pet")),
+            "turnEnds": clean_ends(data.get("turnEnds")), "joined": clean_joined(data.get("joined")), "pos": clean_pos(data.get("pos")), "pet": clean_pet(data.get("pet")),
             "label": label[:40] if isinstance(label, str) else "", "seen": now_ms()}
     reset, reset_day = reset_at(fid)
     plans = read_json(fam_path(fid, "plans.json"), {})
