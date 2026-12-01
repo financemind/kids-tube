@@ -557,6 +557,7 @@ function bump(store, key) {
   for (const k of Object.keys(store)) if (!keep.has(k)) delete store[k];
 }
 function addSecond(catKey, videoId) {
+  lastWatchAt = Date.now(); save("lastWatchAt", String(lastWatchAt));
   bump(mine.watch, catKey); bump(mine.vwatch, videoId);
   bump(watch, catKey); bump(vwatch, videoId);
   save("watch", JSON.stringify(mine.watch));
@@ -643,6 +644,14 @@ const gameOn = (kind) => stageOk(kind) && (FREE_TEST || ((kind === "pet" || kind
    night, so games and videos can always be tried. Add ?rules to the address
    to test the real limits, the night screens and the parents' game switches here. */
 const FREE_TEST = NT.local && !new URLSearchParams(location.search).has("rules");
+/* A small leftover joins the next turn: if he stopped with a few minutes of a turn
+   left (at most leftoverJoinSec, 15 min) and has been away a while (the break time,
+   at most 30 min), the leftover and the next turn come together in one go, so he
+   doesn't get a few minutes and then a break. The day's total stays the same.
+   Kept per day as the turn ends that are skipped (no break there). */
+let lastWatchAt = +(load("lastWatchAt") || 0);
+function skippedEnds() { try { const m = JSON.parse(load("joined") || "{}"); return new Set(m[dayKey()] || []); } catch (e) { return new Set(); } }
+function skipEnd(k) { const set = skippedEnds(); set.add(k); save("joined", JSON.stringify({ [dayKey()]: [...set] })); }
 function timeState() {
   if (FREE_TEST) return { mode: "watch", turn: 0, left: turnSecs() };
   if (isBedtime()) return { mode: "bedtime", turn: turnCount() };
@@ -650,13 +659,18 @@ function timeState() {
   const s = Math.max(0, todaySeconds() - (plan().extra || 0)), T = turnSecs(), n = turnCount();
   const used = Math.min(n, Math.floor(s / T)); // turns fully used
   if (used >= n) return { mode: "tomorrow", turn: n };
-  if (used > 0) {
+  const skip = skippedEnds();
+  if (used > 0 && !skip.has(used)) {
     const ends = turnEnds();
     if (!ends[used - 1]) { ends[used - 1] = Date.now(); mine.turnEnds = { [dayKey()]: ends }; save("turnEnds", JSON.stringify(mine.turnEnds)); sync(); }
     const until = ends[used - 1] + breakMinutes() * 60000;
     if (Date.now() < until) return { mode: "break", turn: used, until };
   }
-  return { mode: "watch", turn: used, left: (used + 1) * T - s };
+  let next = used + 1; // the next turn end where a break comes
+  const away = Date.now() - lastWatchAt, gap = Math.min(breakMinutes(), 30) * 60000;
+  if (!skip.has(next) && next < n && s > used * T && next * T - s <= (cfg().leftoverJoinSec ?? 900) && lastWatchAt && away >= gap) { skipEnd(next); skip.add(next); }
+  while (skip.has(next) && next < n) next++;
+  return { mode: "watch", turn: used, left: next * T - s };
 }
 const canWatch = () => timeState().mode === "watch";
 
