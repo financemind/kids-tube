@@ -668,7 +668,8 @@ function timeState() {
   }
   let next = used + 1; // the next turn end where a break comes
   const away = Date.now() - lastWatchAt, gap = Math.min(breakMinutes(), 30) * 60000;
-  if (!skip.has(next) && next < n && s > used * T && next * T - s <= (cfg().leftoverJoinSec ?? 900) && lastWatchAt && away >= gap) { skipEnd(next); skip.add(next); }
+  // (no time saved on this TV yet, e.g. right after this rule came: counts as away)
+  if (!skip.has(next) && next < n && s > used * T && next * T - s <= (cfg().leftoverJoinSec ?? 900) && away >= gap) { skipEnd(next); skip.add(next); }
   while (skip.has(next) && next < n) next++;
   return { mode: "watch", turn: used, left: next * T - s };
 }
