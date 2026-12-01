@@ -360,10 +360,10 @@ input.sw:disabled { opacity: .45; cursor: default; }
       <p class="note msg" id="huntMsg"></p>
     </section>
     <section>
-      <div class="head"><span class="ic">🦕</span><h2>کلاس عدد</h2></div>
-      <p class="note">هر روز اولین نوبت تلویزیون با یک کلاس کوتاه عدد با دایناسور کوچولو شروع می‌شود (از مرحلهٔ ۳). روز اول، کلاس خودش جای نویان را پیدا می‌کند. وقت کلاس از نوبت تماشا کم نمی‌شود.</p>
-      <label class="gameswitch"><b>کلاس عدد روشن باشد</b><input type="checkbox" class="sw" id="classOn"></label>
+      <div class="head"><span class="ic">🦕</span><h2>کتاب کار عدد (تبلت)</h2></div>
+      <p class="note">کلاس عدد روی تلویزیون فعلاً برداشته شده است. پلهٔ زیر فقط تعداد نقطه‌های «نقطه‌ها را وصل کن» در کتاب کار تبلت را تعیین می‌کند.</p>
       <p class="note" id="classInfo"></p>
+      <p class="note">📱 بازی‌های عدد روی تبلت: <a href="tablet.html">tablet.html</a> را روی تبلت باز کنید (با حساب خانواده). مثل برگهٔ کتاب کار: خط صاف از ستاره تا نقطه، وصل کردن نقطه‌ها به ترتیب ۱، ۲، ۳، و مسیر هواپیما. هیچ کاری خودش نمی‌کند؛ انگشت فقط خط مدادی می‌کشد که پاک نمی‌شود. برای ورق زدن، لبهٔ چپ برگه را بگیرید و به راست بکشید (لبهٔ راست، برگهٔ قبل). صدای مداد و ورق هم دارد.</p>
       <div class="quick"><button type="button" id="classDown"><b>یک پله عقب</b></button><button type="button" id="classUp"><b>یک پله جلو</b></button><button type="button" id="classAgain"><b>دوباره جایش را پیدا کن</b></button></div>
       <p class="note msg" id="classMsg"></p>
       <p class="src">ترتیب پله‌ها از روی وین ۱۹۹۰، سارنکا و کری ۲۰۰۸، گاندرسون و لوین ۲۰۱۱، گیبسون و همکاران ۲۰۲۰، و رامانی و زیگلر ۲۰۰۸ (کمی مطمئنیم تا هنوز معلوم نیست). قانون جلو رفتن از منبع نیست.</p>
@@ -813,9 +813,8 @@ function showGames() {
 const CLASS_STEPS = ["یک، دو، سه", "همین‌قدر بده، تا ۳", "شمردن تا ۵", "دسته‌های بزرگ‌تر، تا ۱۰", "بیشتر و کمتر، یکی بیشتر", "بازی صفحه‌ای ۱ تا ۱۰", "رقم‌ها"];
 let classNow = { step: null, history: [] };
 function showClass() {
-  $("classOn").checked = gamesNow.numclass !== false;
   const s = classNow.step, week = classNow.history.filter((h) => Date.now() - new Date(h.day.replace(/-(\d)\b/g, "-0$1")).getTime() < 7 * 864e5).length;
-  $("classInfo").textContent = s == null ? "هنوز جای نویان پیدا نشده؛ اولین کلاس پیدایش می‌کند."
+  $("classInfo").textContent = s == null ? "هنوز پله‌ای انتخاب نشده (کتاب کار از ساده‌ترین شروع می‌کند)."
     : `پلهٔ ${fa(s)} از ۷: «${CLASS_STEPS[s - 1]}». ${s < 7 ? `پلهٔ بعد: «${CLASS_STEPS[s]}». ` : ""}این هفته: ${fa(week)} کلاس ⭐`;
   $("classDown").disabled = s == null || s <= 1; $("classUp").disabled = s == null || s >= 7;
 }
@@ -826,7 +825,6 @@ async function setClass(step) {
   if (r.ok && r.body) { classNow = r.body; $("classMsg").textContent = "✔ ذخیره شد."; } else $("classMsg").textContent = "ذخیره نشد. دوباره بزنید.";
   showClass();
 }
-$("classOn").onchange = () => saveGames({ enabled: gamesNow.enabled, off: gamesNow.off, numclass: $("classOn").checked }, "classMsg");
 $("classUp").onclick = () => setClass(Math.min(7, (classNow.step || 1) + 1));
 $("classDown").onclick = () => setClass(Math.max(1, (classNow.step || 1) - 1));
 $("classAgain").onclick = () => setClass(null);

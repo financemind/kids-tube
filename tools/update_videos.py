@@ -7,6 +7,8 @@ videos that YouTube does not allow to be embedded are skipped.
 import http.client
 import json
 import pathlib
+import subprocess
+import sys
 import time
 import re
 import urllib.error
@@ -448,8 +450,9 @@ def main():
     topics = build_topics(categories)
     OUT.write_text(json.dumps({"daily": DAILY, "topics": topics, "categories": categories}, ensure_ascii=False, indent=1) + "\n")
     print(f"wrote {OUT}")
+    # every video's length, so the TV can pick one that fits the time left in a turn
+    subprocess.run([sys.executable, str(pathlib.Path(__file__).with_name("add_lengths.py"))])
 
 
 if __name__ == "__main__":
-    import sys
     tidy() if "--tidy" in sys.argv else main()

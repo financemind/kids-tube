@@ -243,11 +243,11 @@ body.night::before { content: ""; position: fixed; top: 0; right: 0; bottom: 0; 
 body.night .home { position: relative; z-index: 1; }
 
 /* Player screen */
-.stage { position: fixed; top: 0; right: 0; bottom: 0; left: 0; background: #0d1426; display: grid; grid-template-rows: 1fr auto; z-index: 5; }
-.frame { position: relative; overflow: hidden; }
+.stage { position: fixed; top: 0; right: 0; bottom: 0; left: 0; background: #0d1426; z-index: 5; }
+.frame { position: absolute; top: 0; right: 0; bottom: 0; left: 0; overflow: hidden; }
 .frame > div, .frame iframe { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; border: 0; }
 /* The video itself also plays with softer colours. */
-.frame iframe, #player { filter: saturate(.5); }
+.shield { background: rgba(110, 112, 125, .2); } /* a light grey veil: softer colours without a filter on the moving video, which is too heavy for the TV */
 /* Shield: stops every tap from reaching YouTube (no titles, logos, or suggested videos can be opened). */
 .shield { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 2; }
 .cover {
@@ -267,8 +267,12 @@ body.night .home { position: relative; z-index: 1; }
 @keyframes countdown { from { stroke-dashoffset: 0; } to { stroke-dashoffset: 402; } }
 .bar {
   display: flex; justify-content: center; align-items: center; gap: clamp(16px, 5vw, 48px); direction: ltr;
-  padding: 12px max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  padding: 40px max(16px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  /* Over the video, at the bottom, on a soft dark fade; hidden while the video plays (see showBar). Only opacity changes: cheap for the TV. */
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; background: linear-gradient(to top, rgba(8, 12, 26, .75), rgba(8, 12, 26, 0));
+  opacity: 1; transition: opacity .35s;
 }
+.bar.away { opacity: 0; pointer-events: none; }
 .round { width: 72px; height: 72px; border-radius: 50%; display: grid; place-items: center; box-shadow: 0 5px 0 rgba(0,0,0,.3); }
 .round svg { width: 36px; height: 36px; fill: #fff; }
 .home-btn { background: var(--tomato); }
@@ -385,6 +389,7 @@ const END_TRIM = 2; // seconds: stop just before the very end (the shield alread
 const $ = (id) => document.getElementById(id);
 const thumb = (id, q = "hqdefault") => `https://i.ytimg.com/vi/${id}/${q}.jpg`;
 let data = { categories: [] }, player = null, apiReady = false, tick = null;
+let extraAtStart = 0; // the parents' extra time when this video started: if it drops, a parent ended the turn
 let playingCat = null, playingId = null, locked = false, pending = null, playingTitle = "";
 
 /* Design preview (index.html?preview, shown inside preview.html): the app runs
@@ -493,7 +498,6 @@ async function sync(again = true) {
    turn, the app syncs at once and the screen follows, with no refresh. */
 let plansAt = null, liveBusy = false;
 function liveState() {
-  if (window.classLive) { const c = classLive(); if (c) return c; } // in the number class (numclass.js)
   if (!$("pair").hidden) return { state: "pair" };
   if (!$("stage").hidden) {
     const now = { state: storyMode ? "story" : "video", v: playingId || undefined, s: playingCat ? playingCat.key : undefined, title: playingTitle };
@@ -912,7 +916,6 @@ function openStory(st) {
 function renderGrid() {
   const st = renderBudget();
   lastMode = st.mode;
-  if (st.mode === "watch" && window.classDue && classDue()) { startClass(renderGrid); return; } // the first turn of the day starts with the number class (numclass.js)
   $("grid").innerHTML = "";
   if (stageNow() === 0) { // under 18 months: no videos or games at all, just a friendly "let's play together"
     $("rest").hidden = false; $("home").classList.add("resting"); $("storyList").innerHTML = ""; $("todayTopic").hidden = true;
@@ -1058,7 +1061,7 @@ function openVideo(v, c) {
   if (!hadPress()) return askForPress(v, c);
   playingTitle = v.title || "";
   setTimeout(liveNow, 1500);
-  playingCat = c; playingId = v.id; locked = false; sessionSecs = 0;
+  playingCat = c; playingId = v.id; locked = false; sessionSecs = 0; extraAtStart = plan().extra || 0;
   const start = resumeAt(v.id);
   logAction("open", { from: start, t: start, code: 1 });
   $("home").hidden = true;
@@ -1125,6 +1128,17 @@ function slowDown() {
     if (player.getPlaybackRate && player.getPlaybackRate() !== rate) player.setPlaybackRate(rate);
   } catch (e) {}
 }
+/* The buttons over the video: shown for a few seconds after a key or a touch, then they fade
+   away so the video fills the screen. While paused or between videos they stay. */
+let barTimer = 0;
+const theBar = () => document.querySelector("#stage .bar");
+function showBar() {
+  const b = theBar(); if (!b) return;
+  b.classList.remove("away"); clearTimeout(barTimer);
+  const playing = player && player.getPlayerState && player.getPlayerState() === YT.PlayerState.PLAYING;
+  if (playing && $("cover").hidden) barTimer = setTimeout(() => b.classList.add("away"), 4000);
+}
+["pointerdown", "pointermove"].forEach((ev) => $("stage").addEventListener(ev, showBar, { passive: true }));
 function onState(e) {
   const S = YT.PlayerState;
   clearInterval(tick);
@@ -1137,9 +1151,11 @@ function onState(e) {
     ensureSound();
     slowDown();
     tick = setInterval(onTick, 1000);
+    showBar(); // shows the buttons for a moment, then they fade away
     return;
   }
   setPlayIcon(false);
+  showBar(); // not playing: the buttons stay
   if (e.data === S.ENDED) finish();
   else if (e.data === S.PAUSED) pausedCover();
   // Loading or buffering: keep YouTube's own overlays hidden behind the picture.
@@ -1151,8 +1167,9 @@ function onTick() {
   if (playingCat) {
     addSecond(playingCat.key, playingId); sessionSecs++;
     savePos(playingId, t);
-    if (!canWatch()) return stopForToday();
-    if (playingCat.limit && !allowed(playingCat)) return finish();
+    // The turn's time ran out: the video still plays to its end; finish() then says the time is up.
+    // Only a parent's "end now" (from the panel) stops it at once.
+    if (!canWatch() && (plan().extra || 0) < extraAtStart) return stopForToday();
   }
   if (d > END_TRIM * 3 && t >= d - END_TRIM) finish();
 }
@@ -1193,7 +1210,14 @@ const CHANNELS = [
   { key: "rocket", name: "شبکهٔ ۱۰", color: "#5d4037", dark: "#3e2a24" },
 ];
 let playingChannel = null;
-function channelDeal() { // today's list shared out: a different show first on each channel, then dealt like cards
+let dealCache = null; // the home screen asks for every channel twice; today's deal is worked out once and kept a little while
+function channelDeal() {
+  const key = dayKey() + "|" + stageNow() + "|" + data.categories.length;
+  if (dealCache && dealCache.key === key && Date.now() - dealCache.at < 30000) return dealCache.deal;
+  dealCache = { key, at: Date.now(), deal: channelDealNow() };
+  return dealCache.deal;
+}
+function channelDealNow() { // today's list shared out: a different show first on each channel, then dealt like cards
   const list = dailyList(null, (cfg().size || 12) + 60), n = CHANNELS.length;
   const chans = CHANNELS.map(() => []), firsts = new Set(), rest = [];
   const dated = (v) => !!(showOf(v.show) || {}).dated || !!v.dated;
@@ -1204,12 +1228,25 @@ function channelDeal() { // today's list shared out: a different show first on e
   rest.forEach((v, i) => chans[i % n].push(v)); // (if there were too few, a channel just starts with what it is dealt)
   return chans;
 }
+/* The time left in the turn: the next video should end at most about 5 minutes
+   after it (daily.overMaxSec). When none is that short, the shortest one. Videos
+   whose length is not known count only when nothing known fits. */
+function fitting(list) {
+  const st = timeState();
+  if (st.mode !== "watch" || !list.length) return list;
+  const limit = Math.max(0, st.left) + (cfg().overMaxSec ?? 300);
+  const rest = (v) => v.sec - (resumeAt(v.id) || 0);
+  const fit = list.filter((v) => v.sec && rest(v) <= limit);
+  if (fit.length) return fit;
+  const known = list.filter((v) => v.sec).sort((a, b) => rest(a) - rest(b));
+  return known.length ? [known[0]] : list;
+}
 function channelNow(key) { // what is still to come on this channel today (shared out before anything is taken away, so a video stays on its channel all day)
   const n = CHANNELS.findIndex((c) => c.key === key);
   return (channelDeal()[n] || []).filter((v) => { const c = showOf(v.show); return c && allowed(c) && !isBroken(v.id) && !seenToday(v.id); });
 }
 function channelCard(ch) {
-  const now = channelNow(ch.key)[0], b = document.createElement("button");
+  const now = fitting(channelNow(ch.key))[0], b = document.createElement("button");
   b.className = "video chcard" + (now ? "" : " over");
   b.setAttribute("aria-label", "Channel: " + ch.name);
   b.style.setProperty("--ch", ch.color); b.style.setProperty("--chd", ch.dark);
@@ -1223,7 +1260,7 @@ function channelCard(ch) {
   return b;
 }
 function startChannel(ch) {
-  const now = channelNow(ch.key)[0];
+  const now = fitting(channelNow(ch.key))[0];
   if (!now) { tuneOver(); return; }
   playingChannel = ch.key;
   // The channel's sign, like a TV switching on, then its program starts.
@@ -1243,17 +1280,19 @@ function tuneOver() { try { const a = audioCtx(); if (a) [392, 330].forEach((f, 
 let autoNext = null;
 function nextVideo() {
   if (playingChannel) {
-    const left = channelNow(playingChannel).filter((x) => x.id !== playingId);
+    const left = fitting(channelNow(playingChannel).filter((x) => x.id !== playingId)); // one that ends near the turn's end
     const other = left.filter((x) => x.show !== (playingCat && playingCat.key)); // a different show when it can
     const from = other.length ? other : left, v = from[Math.floor(Math.random() * from.length)];
     return v ? { v, c: showOf(v.show) } : null;
   }
   const list = dailyList(pageTopic() ? pageTopic().key : null, (cfg().size || 12) + 40), i = list.findIndex((v) => v.id === playingId);
+  const ok = [];
   for (let j = 1; j <= list.length; j++) {
     const v = list[(i + j + list.length) % list.length], c = showOf(v.show);
-    if (v.id !== playingId && !seenToday(v.id) && !isBroken(v.id) && c && allowed(c)) return { v, c };
+    if (v.id !== playingId && !seenToday(v.id) && !isBroken(v.id) && c && allowed(c)) ok.push(v);
   }
-  return null;
+  const v = fitting(ok)[0]; // in list order, the first that ends near the turn's end
+  return v ? { v, c: showOf(v.show) } : null;
 }
 function finish() {
   // A picture question about this video first, if it has one (pick.js); then this runs again and goes on.
@@ -1682,7 +1721,11 @@ function onColor(c) {
   else if (c === "blue") press($("rotateBtn"));
 }
 document.addEventListener("keydown", (e) => {
-  if (window.classKey && window.classKey(e)) { e.preventDefault(); return; } // the number class takes every key while it is open (numclass.js)
+  if (!$("stage").hidden && theBar()) { // over the video: the first OK or arrow only brings the buttons back
+    const hidden = theBar().classList.contains("away");
+    showBar();
+    if (hidden && (e.key === "Enter" || e.keyCode === 13 || e.key.startsWith("Arrow"))) { e.preventDefault(); return; }
+  }
   if (window.bookKey && window.bookKey(e.key)) { e.preventDefault(); return; } // Noyan's own stories (mystory.js)
   const color = COLOR_KEYS[e.keyCode] || COLOR_KEYS[e.key];
   if (color) { e.preventDefault(); onColor(color); return; }
@@ -1775,8 +1818,7 @@ else Promise.all([fetch("videos.json", { cache: "no-cache" }).then((r) => r.json
 <script src="toys.js?v=1"></script>
 <script src="lullaby.js?v=1"></script>
 <script src="pick.js?v=1"></script>
-<script src="numclass-rules.js?v=1"></script>
-<script src="numclass.js?v=1"></script><!-- the same for mystory.js -->
+<!-- the same for mystory.js and the others -->
 <script src="https://www.youtube.com/iframe_api"></script>
 </body>
 </html>
