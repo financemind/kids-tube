@@ -46,11 +46,20 @@ h2 { font-size: 17px; margin: 0; line-height: 1.4; }
 .links { display: flex; gap: 6px; flex-wrap: wrap; }
 .links a { color: var(--ink); background: var(--card); text-decoration: none; font-weight: 500; font-size: 14px; padding: 7px 12px; border-radius: 99px; border: 1px solid var(--line); white-space: nowrap; }
 a.back { color: var(--bar); font-weight: 700; text-decoration: none; padding: 8px 14px; border: 2px solid var(--bar); border-radius: 12px; }
-/* Jump bar */
-.jump { position: sticky; top: 0; z-index: 10; margin-inline: -16px; padding: 8px 16px; background: rgba(242, 245, 250, .92); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
-  display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid transparent; }
-.jump::-webkit-scrollbar { display: none; }
-.jump a { flex: none; text-decoration: none; color: var(--ink); font-size: 14px; font-weight: 500; padding: 6px 14px; border-radius: 99px; background: var(--card); border: 1px solid var(--line); }
+/* Tabs: one job per tab. At the top on a computer, at the bottom on a phone (like a phone app). */
+.tabs { position: sticky; top: 0; z-index: 10; margin-inline: -16px; padding: 8px 16px; background: rgba(242, 245, 250, .95);
+  display: flex; gap: 6px; border-bottom: 1px solid var(--line); }
+.tabs button { flex: 1; font: 600 14px/1.2 system-ui, sans-serif; color: var(--muted); background: none; border: 0; border-radius: 12px; padding: 8px 4px; display: grid; justify-items: center; gap: 2px; cursor: pointer; }
+.tabs button span { font-size: 20px; line-height: 1; }
+.tabs button.on { color: var(--ink); background: var(--card); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+.tab { display: none; gap: 18px; }
+.tab.on { display: grid; }
+.links2 a { margin-inline-end: 14px; font-weight: 600; }
+@media (max-width: 720px) {
+  .tabs { position: fixed; top: auto; bottom: 0; left: 0; right: 0; margin: 0; padding: 6px 6px max(6px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); border-bottom: 0; }
+  .tabs button { font-size: 11px; }
+  body { padding-bottom: 76px; }
+}
 .group { display: grid; gap: 12px; scroll-margin-top: 60px; }
 .group > h3 { margin: 10px 4px -2px; font-size: 13px; font-weight: 700; color: var(--muted); letter-spacing: .02em; }
 .note { color: var(--muted); font-size: 14px; margin: 0; }
@@ -256,9 +265,11 @@ input.sw:disabled { opacity: .45; cursor: default; }
   .table tr.quiet { background: transparent; padding-block: 4px; }
 }
 .volrow { display: flex; align-items: center; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
-.volrow b { flex: 1; min-width: 9em; }
+.volrow b { flex-basis: 100%; }
+.volrow button { flex: 1; }
 .volrow button { font: inherit; font-weight: 700; border: 0; border-radius: 12px; padding: 8px 16px; background: #e8ecf7; color: #1d2b4f; }
 .volrow span { min-width: 3.5em; text-align: center; font-weight: 800; }
+.fold summary { cursor: pointer; font-weight: 600; padding: 8px 2px; color: var(--muted); }
 </style>
 </head>
 <body>
@@ -279,13 +290,14 @@ input.sw:disabled { opacity: .45; cursor: default; }
       <span class="logo">📺</span>
       <div><h1>پنل مامان و بابا</h1><p class="note" id="note">در حال گرفتن آمار همهٔ دستگاه‌ها…</p></div>
     </div>
-    <nav class="links"><a href="catalog.html">🎬 همهٔ ویدیوها</a><a href="account.html">👤 حساب</a><a href="./">↩ برگشت</a></nav>
+    <nav class="links"><a href="./">↩ برگشت</a></nav>
   </header>
 
-  <nav class="jump" aria-label="بخش‌ها">
-    <a href="#gNow">الان</a><a href="#gToday">امروز</a><a href="#gSettings">ساعت و بازی</a><a href="#gStories">قصه‌ها</a><a href="#gToys">اسباب‌بازی</a><a href="#gInsight">تحلیل</a><a href="#gReport">گزارش</a><a href="#gFamily">دستگاه‌ها</a>
+  <nav class="tabs" aria-label="بخش‌ها">
+    <button type="button" data-tab="now"><span>🔴</span>الان</button><button type="button" data-tab="today"><span>⏱️</span>امروز</button><button type="button" data-tab="learn"><span>🧩</span>بازی و یادگیری</button><button type="button" data-tab="report"><span>📊</span>گزارش</button><button type="button" data-tab="settings"><span>⚙️</span>تنظیمات</button>
   </nav>
 
+  <div class="tab" data-tab="now">
   <div class="stats">
     <div class="stat main"><b id="sToday"></b><span id="sTodayLabel">امروز</span></div>
     <div class="stat"><b id="sYest"></b><span>دیروز</span></div>
@@ -312,7 +324,9 @@ input.sw:disabled { opacity: .45; cursor: default; }
       </div>
     </section>
   </div>
+  </div>
 
+  <div class="tab" data-tab="today">
   <div class="group" id="gToday">
     <h3>امروز و امشب</h3>
     <div class="grid2">
@@ -344,15 +358,21 @@ input.sw:disabled { opacity: .45; cursor: default; }
       <button id="resetBtn" class="danger" type="button">صفر کردن وقت امروز</button>
     </section>
   </div>
-
-  <div class="group" id="gSettings">
-    <h3>ساعت و بازی</h3>
+  <div class="group" id="gStage">
+    <h3>مرحلهٔ نویان</h3>
     <section>
-      <div class="head"><span class="ic">🕰️</span><h2>شکل ساعت نویان</h2></div>
-      <p class="note">ساعت بزرگ برنامه را به شکل چیزی که دوست دارد درمی‌آورد. روی همهٔ دستگاه‌ها چند ثانیه بعد عوض می‌شود.</p>
-      <div class="themes" id="themes"></div>
-      <p class="note msg" id="themeMsg"></p>
+      <div class="head"><span class="ic">🪜</span><h2>مرحلهٔ نویان</h2></div>
+      <p class="note">هر مرحله تعیین می‌کند کدام بازی‌ها پیدا باشند و نویان با چه چیزی بازی کند. هر وقت چیز تازه‌ای یاد گرفت، یک مرحله بالا ببرید. سن‌ها تقریبی است؛ هر بچه با سرعت خودش جلو می‌رود.</p>
+      <div class="stages" id="stageList"></div>
+      <p class="note msg" id="stageMsg"></p>
+      <p class="src">زیر ۱۸ ماه، صفحه‌نمایش جز تماس تصویری توصیه نمی‌شود؛ ۱۸ تا ۲۴ ماه، اگر شروع می‌کنید، برنامهٔ باکیفیت و همراه بچه (آکادمی اطفال آمریکا، ۲۰۱۶، نظر کارشناسی). سازمان جهانی بهداشت برای یک‌ساله‌ها صفحه را توصیه نمی‌کند و برای دو ساله‌ها حداکثر یک ساعت (۲۰۱۹، هنوز معلوم نیست). بیشتر دو ساله‌ها دکمه‌های اسباب‌بازی را امتحان می‌کنند و تا ۵ سالگی بیشتر بچه‌ها تا ۱۰ می‌شمارند (مرکز کنترل بیماری آمریکا، ۲۰۲۲، نظر کارشناسی).</p>
     </section>
+  </div>
+  </div>
+
+  <div class="tab" data-tab="learn">
+  <div class="group" id="gGames">
+    <h3>بازی‌ها</h3>
     <section>
       <div class="head"><span class="ic">🦖</span><h2>دایناسور کوچولو</h2></div>
       <p class="note">کارت خودش را در صفحهٔ اصلی دارد و جدا از بازی‌ها روشن یا خاموش می‌شود.</p>
@@ -375,20 +395,12 @@ input.sw:disabled { opacity: .45; cursor: default; }
       <p class="src">ترتیب پله‌ها از روی وین ۱۹۹۰، سارنکا و کری ۲۰۰۸، گاندرسون و لوین ۲۰۱۱، گیبسون و همکاران ۲۰۲۰، و رامانی و زیگلر ۲۰۰۸ (کمی مطمئنیم تا هنوز معلوم نیست). قانون جلو رفتن از منبع نیست.</p>
     </section>
     <section>
-      <div class="head"><span class="ic">🪜</span><h2>مرحلهٔ نویان</h2></div>
-      <p class="note">هر مرحله تعیین می‌کند کدام بازی‌ها پیدا باشند و نویان با چه چیزی بازی کند. هر وقت چیز تازه‌ای یاد گرفت، یک مرحله بالا ببرید. سن‌ها تقریبی است؛ هر بچه با سرعت خودش جلو می‌رود.</p>
-      <div class="stages" id="stageList"></div>
-      <p class="note msg" id="stageMsg"></p>
-      <p class="src">زیر ۱۸ ماه، صفحه‌نمایش جز تماس تصویری توصیه نمی‌شود؛ ۱۸ تا ۲۴ ماه، اگر شروع می‌کنید، برنامهٔ باکیفیت و همراه بچه (آکادمی اطفال آمریکا، ۲۰۱۶، نظر کارشناسی). سازمان جهانی بهداشت برای یک‌ساله‌ها صفحه را توصیه نمی‌کند و برای دو ساله‌ها حداکثر یک ساعت (۲۰۱۹، هنوز معلوم نیست). بیشتر دو ساله‌ها دکمه‌های اسباب‌بازی را امتحان می‌کنند و تا ۵ سالگی بیشتر بچه‌ها تا ۱۰ می‌شمارند (مرکز کنترل بیماری آمریکا، ۲۰۲۲، نظر کارشناسی).</p>
-    </section>
-    <section>
       <div class="head"><span class="ic">🎈</span><h2>بازی‌ها</h2></div>
       <label class="gameswitch"><b>بازی‌ها روشن باشد</b><input type="checkbox" class="sw" id="gamesOn"></label>
-      <div class="gamelist" id="gameList"></div>
+      <details class="fold"><summary>هر بازی جدا (روشن یا خاموش)</summary><div class="gamelist" id="gameList"></div></details>
       <p class="note msg" id="gamesMsg"></p>
     </section>
   </div>
-
   <div class="group" id="gStories">
     <h3>قصه‌های نویان</h3>
     <section>
@@ -434,7 +446,9 @@ input.sw:disabled { opacity: .45; cursor: default; }
       <p class="src">بازی‌ای که بزرگ‌تر هدفش را می‌گوید و بچه خودش بازی را پیش می‌برد («بازی هدایت‌شده») در مقایسه با آموزش مستقیم، برای ریاضی اولیه و شناخت شکل‌ها بهتر بود. (فراتحلیل اسکین و همکاران، ۲۰۲۲، کمی مطمئنیم) · دسته کردن با یک قاعده، مثلاً رنگ، و بعد فوراً با قاعدهٔ دیگر، مثلاً اندازه، تمرین خوبی برای کنترل خود است. (مرکز رشد کودک دانشگاه هاروارد، ۲۰۲۴، نظر کارشناسی)</p>
     </section>
   </div>
+  </div>
 
+  <div class="tab" data-tab="report">
   <div class="group" id="gInsight">
     <h3>تحلیل ۷ روز اخیر</h3>
     <div class="tiles" id="inTiles"></div>
@@ -514,7 +528,7 @@ input.sw:disabled { opacity: .45; cursor: default; }
   </div>
 
   <div class="group" id="gFamily">
-    <h3>دستگاه‌ها و خانواده</h3>
+    <h3>دستگاه‌ها</h3>
     <details class="card" open>
       <summary><span class="ic head-ic">📱</span><h2>هر دستگاه</h2></summary>
       <p class="note">فیلم و بازی جدا، برای هر نوع دستگاه. نوع دستگاه را خود برنامه از روی مرورگر و اندازهٔ صفحه می‌فهمد. بازی از نوبت تماشا کم نمی‌شود.</p>
@@ -527,6 +541,18 @@ input.sw:disabled { opacity: .45; cursor: default; }
         <tbody id="devices"></tbody>
       </table></div>
     </details>
+  </div>
+  </div>
+
+  <div class="tab" data-tab="settings">
+  <div class="group" id="gSettings">
+    <h3>تنظیمات</h3>
+    <section>
+      <div class="head"><span class="ic">🕰️</span><h2>شکل ساعت نویان</h2></div>
+      <p class="note">ساعت بزرگ برنامه را به شکل چیزی که دوست دارد درمی‌آورد. روی همهٔ دستگاه‌ها چند ثانیه بعد عوض می‌شود.</p>
+      <div class="themes" id="themes"></div>
+      <p class="note msg" id="themeMsg"></p>
+    </section>
     <details class="card">
       <summary><span class="ic head-ic">👥</span><h2>ورودهای این خانواده</h2></summary>
       <p class="note" id="famLine"></p>
@@ -542,13 +568,30 @@ input.sw:disabled { opacity: .45; cursor: default; }
       </form>
       <p class="note msg" id="apMsg"></p>
     </details>
+    <section><div class="head"><span class="ic">🔗</span><h2>بیشتر</h2></div><p class="links2"><a href="catalog.html">🎬 همهٔ ویدیوها</a> <a href="account.html">👤 حساب</a></p></section>
   </div>
+  </div>
+
 </div>
 
 <script src="auth.js"></script>
 <script src="clock-themes.js?v=3"></script>
 <script>
 const $ = (id) => document.getElementById(id);
+/* Tabs: the one picked last is opened again; a link to a section (#gToys…) opens its tab. */
+function openTab(name, keep) {
+  document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("on", t.dataset.tab === name));
+  document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === name));
+  if (keep !== false) try { sessionStorage.setItem("panelTab", name); } catch (e) {}
+  scrollTo(0, 0);
+}
+document.querySelectorAll(".tabs button").forEach((b) => { b.onclick = () => openTab(b.dataset.tab); });
+(() => {
+  const target = location.hash && document.querySelector(location.hash), tab = target && target.closest(".tab");
+  let last = "now"; try { last = sessionStorage.getItem("panelTab") || "now"; } catch (e) {}
+  openTab(tab ? tab.dataset.tab : last, !tab);
+  if (target) setTimeout(() => target.scrollIntoView(), 50);
+})();
 // On a phone the tables show as small cards: each cell carries its column name.
 for (const tb of document.querySelectorAll(".table tbody")) {
   const heads = [...tb.closest("table").querySelectorAll("thead th")].map((th) => th.textContent);
