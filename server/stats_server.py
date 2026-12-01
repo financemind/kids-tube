@@ -301,6 +301,19 @@ def family_theme(fid):
     return pin_info(fid).get("theme", "")
 
 
+def volume_set(fid, volume):
+    """How loud the videos play on the family's devices, 0-100, set by a parent."""
+    with lock:
+        info = pin_info(fid)
+        info["volume"] = volume
+        write_json(fam_path(fid, "settings.json"), info)
+
+
+def family_volume(fid):
+    v = pin_info(fid).get("volume", 100)
+    return v if isinstance(v, int) and 0 <= v <= 100 else 100
+
+
 STAGES = range(0, 7)  # the child's stage: 0 under 18 months (no TV), 1 18-24 months (with a parent), 2 any key, 3 colours, 4 the phone, 5 numbers, 6 letters
 DEFAULT_STAGE = 4
 
@@ -398,7 +411,7 @@ def live_set(fid, device, label, now):
         fam[device] = st
         for d in [d for d, x in fam.items() if now_ms() - x["at"] > 3_600_000]:
             del fam[d]  # forget apps closed long ago
-    return {"plansAt": plans_changed_at(fid), "reset": reset_at(fid)[0]}
+    return {"plansAt": plans_changed_at(fid), "reset": reset_at(fid)[0], "volume": family_volume(fid)}  # the TV asks every few seconds: the volume reaches it quickly
 
 
 def live_status(fid):
@@ -1278,7 +1291,15 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/live/status":
             if s["kind"] != "parent":
                 return self.reply(403, {"error": "parents only"})
-            return self.reply(200, live_status(fid))
+            return self.reply(200, {**live_status(fid), "volume": family_volume(fid)})
+        if path == "/api/volume":
+            if s["kind"] != "parent":
+                return self.reply(403, {"error": "parents only"})
+            v = body.get("volume")
+            if not (isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= 100):
+                return self.reply(400, {"error": "bad request"})
+            volume_set(fid, v)
+            return self.reply(200, {"volume": v})
         if path == "/api/reset":
             day = body.get("day")
             if not (isinstance(day, str) and DAY.match(day)):

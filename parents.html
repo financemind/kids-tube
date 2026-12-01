@@ -255,6 +255,10 @@ input.sw:disabled { opacity: .45; cursor: default; }
   .table td.empty::before { content: none; }
   .table tr.quiet { background: transparent; padding-block: 4px; }
 }
+.volrow { display: flex; align-items: center; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+.volrow b { flex: 1; min-width: 9em; }
+.volrow button { font: inherit; font-weight: 700; border: 0; border-radius: 12px; padding: 8px 16px; background: #e8ecf7; color: #1d2b4f; }
+.volrow span { min-width: 3.5em; text-align: center; font-weight: 800; }
 </style>
 </head>
 <body>
@@ -299,6 +303,8 @@ input.sw:disabled { opacity: .45; cursor: default; }
         <button class="end" type="button" id="qEnd"><b>تمام کن</b><small>همین نوبت، همین حالا</small></button>
       </div>
       <p class="note msg" id="qMsg"></p>
+      <div class="volrow"><b>🔊 صدای فیلم‌ها</b><button type="button" id="volDown">کمتر</button><span id="volNow">—</span><button type="button" id="volUp">بیشتر</button></div>
+      <p class="note msg" id="volMsg"></p>
       <div class="extras">
         <p class="note" id="petNow"></p>
         <p class="note">👀 کنار نویان فیلم می‌بینید؟ <a href="coview.html">«تماشا با هم» را باز کنید</a>: سر وقت سؤال کوتاه برای پرسیدن نشان می‌دهد.</p>
@@ -892,11 +898,24 @@ function liveLine(d) {
   lab.textContent = d.label || "دستگاه"; row.querySelector("b").textContent = what; s2.textContent = sub;
   return row;
 }
+/* The videos' volume on the family's devices: the TV picks it up within a few seconds. */
+let volume = null;
+function showVolume() { $("volNow").textContent = volume === null ? "—" : fa(volume) + "٪"; $("volDown").disabled = volume === null || volume <= 0; $("volUp").disabled = volume === null || volume >= 100; }
+async function setVolume(v) {
+  v = Math.max(0, Math.min(100, v)); $("volMsg").textContent = "صبر کنید…";
+  const r = await NT.call("/volume", { volume: v });
+  if (r.ok && r.body) { volume = r.body.volume; $("volMsg").textContent = "✔ تلویزیون تا چند ثانیهٔ دیگر عوض می‌شود."; }
+  else $("volMsg").textContent = r.status === 403 ? "فقط با ورود پدر یا مادر." : "ذخیره نشد. دوباره بزنید.";
+  showVolume();
+}
+$("volDown").onclick = () => setVolume((volume ?? 100) - 10);
+$("volUp").onclick = () => setVolume((volume ?? 100) + 10);
 async function showLive() {
   if (!API) { $("live").innerHTML = `<p class="note">این نسخه به سرور وصل نیست.</p>`; return; }
   const r = await NT.call("/live/status");
   if (!r.ok || !r.body) return;
   liveDevices = r.body.devices || {};
+  if (typeof r.body.volume === "number" && !$("volMsg").textContent.startsWith("صبر")) { volume = r.body.volume; showVolume(); }
   const list = Object.values(liveDevices).sort((a, b) => b.at - a.at);
   $("live").innerHTML = "";
   if (!list.length) $("live").innerHTML = `<p class="note">الان هیچ دستگاهی برنامه را باز ندارد.</p>`;

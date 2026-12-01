@@ -341,6 +341,19 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(body["devices"]["tab"]["play"], {"2026-12-1": {"puzzle": 120}})
         self.assertEqual(body["devices"]["tab"]["label"], "تبلت")
 
+    def test_volume_from_the_panel(self):
+        parent = self.signup()
+        _, p = self.post("/api/pair/new")
+        self.post("/api/pair/approve", {"code": p["code"]}, parent)
+        tv = self.post("/api/pair/wait", {"pair": p["pair"]})[1]["token"]
+        self.assertEqual(self.post("/api/live", {"device": "tv", "label": "TV", "now": {"state": "home"}}, tv)[1]["volume"], 100)
+        self.assertEqual(self.post("/api/volume", {"volume": 40}, tv)[0], 403)  # only a parent
+        for bad in (101, -1, "50", True):
+            self.assertEqual(self.post("/api/volume", {"volume": bad}, parent)[0], 400)
+        self.assertEqual(self.post("/api/volume", {"volume": 40}, parent)[1]["volume"], 40)
+        self.assertEqual(self.post("/api/live", {"device": "tv", "label": "TV", "now": {"state": "home"}}, tv)[1]["volume"], 40)
+        self.assertEqual(self.post("/api/live/status", {}, parent)[1]["volume"], 40)
+
     def test_number_class(self):
         parent = self.signup()
         _, p = self.post("/api/pair/new")

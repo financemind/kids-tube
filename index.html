@@ -389,6 +389,8 @@ const END_TRIM = 2; // seconds: stop just before the very end (the shield alread
 const $ = (id) => document.getElementById(id);
 const thumb = (id, q = "hqdefault") => `https://i.ytimg.com/vi/${id}/${q}.jpg`;
 let data = { categories: [] }, player = null, apiReady = false, tick = null;
+let volumeNow = Math.max(0, Math.min(100, Number(load("volume") ?? 100) || 0)); // how loud videos play, set from the parents' panel (0-100)
+if (load("volume") === null) volumeNow = 100;
 let extraAtStart = 0; // the parents' extra time when this video started: if it drops, a parent ended the turn
 let playingCat = null, playingId = null, locked = false, pending = null, playingTitle = "";
 
@@ -525,6 +527,10 @@ async function liveNow() {
     if (now.state === "home" || now.state === "rest") now.title = st.mode;
     const r = await NT.call("/live", { device, label: deviceLabel(), now });
     if (r.ok && r.body) {
+      if (typeof r.body.volume === "number" && r.body.volume !== volumeNow) { // the parents changed the volume in the panel
+        volumeNow = r.body.volume; save("volume", String(volumeNow));
+        try { if (player && player.setVolume) player.setVolume(volumeNow); } catch (e) {}
+      }
       const changed = plansAt !== null && r.body.plansAt !== plansAt;
       plansAt = r.body.plansAt;
       if (changed || (r.body.reset && r.body.reset > resetSeen)) {
@@ -1098,7 +1104,7 @@ function openVideo(v, c) {
     host: "https://www.youtube-nocookie.com",
     videoId: v.id,
     playerVars: { start: Math.floor(start), autoplay: 1, controls: 0, rel: 0, modestbranding: 1, disablekb: 1, fs: 0, iv_load_policy: 3, playsinline: 1, cc_load_policy: 0 },
-    events: { onReady: (e) => { e.target.unMute(); e.target.setVolume(100); e.target.playVideo(); }, onStateChange: onState, onError: onErr },
+    events: { onReady: (e) => { e.target.unMute(); e.target.setVolume(volumeNow); e.target.playVideo(); }, onStateChange: onState, onError: onErr },
   });
 }
 window.onYouTubeIframeAPIReady = () => { apiReady = true; if (pending) { const [v, c] = pending; pending = null; openVideo(v, c); } };
@@ -1116,7 +1122,7 @@ function ensureSound() {
   try {
     if (!player.isMuted() && player.getVolume() > 0) return;
     logAction("play", { code: 901 });
-    player.unMute(); player.setVolume(100);
+    player.unMute(); player.setVolume(volumeNow);
     setTimeout(() => {
       try {
         if (!player.isMuted() && player.getPlayerState() === YT.PlayerState.PLAYING) return;
@@ -1125,7 +1131,7 @@ function ensureSound() {
         if (storyMode) storyCover(btn); else showCover(`<div class="done">${btn}</div>`, thumb(playingId));
         const b = $("soundBtn");
         b.onclick = () => { // the video may already be playing (muted): put the night picture or the video back, then check again
-          player.unMute(); player.setVolume(100); player.playVideo();
+          player.unMute(); player.setVolume(volumeNow); player.playVideo();
           if (storyMode) storyCover(); else $("cover").hidden = true;
           setTimeout(ensureSound, 600);
         };
