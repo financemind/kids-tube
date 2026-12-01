@@ -511,8 +511,13 @@ input.sw:disabled { opacity: .45; cursor: default; }
     <h3>دستگاه‌ها و خانواده</h3>
     <details class="card" open>
       <summary><span class="ic head-ic">📱</span><h2>هر دستگاه</h2></summary>
+      <p class="note">فیلم و بازی جدا، برای هر نوع دستگاه. نوع دستگاه را خود برنامه از روی مرورگر و اندازهٔ صفحه می‌فهمد. بازی از نوبت تماشا کم نمی‌شود.</p>
       <div class="table"><table>
-        <thead><tr><th>دستگاه</th><th>امروز</th><th>۷ روز</th><th>آخرین بار</th></tr></thead>
+        <thead><tr><th>نوع</th><th>امروز فیلم</th><th>امروز بازی</th><th>۷ روز فیلم</th><th>۷ روز بازی</th></tr></thead>
+        <tbody id="kinds"></tbody>
+      </table></div>
+      <div class="table"><table>
+        <thead><tr><th>دستگاه</th><th>امروز فیلم</th><th>امروز بازی</th><th>۷ روز فیلم</th><th>۷ روز بازی</th><th>آخرین بار</th></tr></thead>
         <tbody id="devices"></tbody>
       </table></div>
     </details>
@@ -953,17 +958,28 @@ gate.then(() => Promise.all([fetch("videos.json", { cache: "no-cache" }).then((r
     for (const [, d] of list) { watch = addStores(watch, d.watch); vwatch = addStores(vwatch, d.vwatch); }
     $("note").textContent = "این گزارش تماشای همهٔ دستگاه‌ها را با هم نشان می‌دهد.";
     list.sort((a, b) => (b[1].seen || 0) - (a[1].seen || 0));
+    const kinds = {}; // the same numbers added up for each kind of device
     for (const [id, d] of list) {
+      const n = [sum(d.watch || {}, null, 0, 0), sum(d.play || {}, null, 0, 0), sum(d.watch || {}, null, 0, 6), sum(d.play || {}, null, 0, 6)];
+      const k = kinds[d.label || "دستگاه"] = kinds[d.label || "دستگاه"] || [0, 0, 0, 0];
+      n.forEach((v, i) => { k[i] += v; });
+      if (!n[2] && !n[3]) continue; // nothing this week: not listed
       const tr = document.createElement("tr");
       const seen = d.seen ? new Date(d.seen).toLocaleString("fa-IR", { weekday: "long", hour: "2-digit", minute: "2-digit" }) : "—";
-      tr.append(cell((d.label || "دستگاه") + (id === all.me ? " (همین دستگاه)" : "")),
-        cell(dur(sum(d.watch || {}, null, 0, 0)), "n"), cell(dur(sum(d.watch || {}, null, 0, 6)), "n"), cell(seen));
+      tr.append(cell((d.label || "دستگاه") + (id === all.me ? " (همین دستگاه)" : "")), ...n.map((v) => cell(dur(v), "n")), cell(seen));
       $("devices").appendChild(tr);
     }
+    for (const [label, n] of Object.entries(kinds).sort((a, b) => b[1][2] + b[1][3] - a[1][2] - a[1][3])) {
+      if (!n[2] && !n[3]) continue;
+      const tr = document.createElement("tr");
+      tr.append(cell(label), ...n.map((v) => cell(dur(v), "n")));
+      $("kinds").appendChild(tr);
+    }
+    if (!$("kinds").children.length) emptyRow($("kinds"), 5, "این هفته هنوز چیزی دیده یا بازی نشده.");
   } else {
     $("note").textContent = LOCAL_TEST ? "نسخهٔ آزمایشی روی همین کامپیوتر: به سرور وصل نمی‌شود و فقط تماشای همین‌جا دیده می‌شود."
       : "به سرور وصل نشد. فعلاً فقط تماشای همین دستگاه دیده می‌شود.";
-    emptyRow($("devices"), 4, "به سرور وصل نشد.");
+    emptyRow($("devices"), 6, "به سرور وصل نشد.");
   }
   // The little dinosaur game: the most looked-after dinosaur on any device.
   const pet = Object.values((all && all.devices) || {}).map((d) => d.pet || {}).sort((a, b) => (b.care || 0) - (a.care || 0))[0];

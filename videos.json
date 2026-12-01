@@ -25,7 +25,9 @@
   "datedWeight": 0,
   "limitedMaxSec": 900,
   "slowShows": {
-   "paw": 0.75
+   "paw": 0.75,
+   "blaze": 0.75,
+   "blippi": 0.75
   }
  },
  "topics": [

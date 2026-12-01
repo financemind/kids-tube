@@ -334,6 +334,13 @@ class ServerTest(unittest.TestCase):
         _, body = self.post("/api/sync", {"device": "phone", "resetSeen": 0, "data": {}}, tok)
         self.assertEqual(body["joined"], {day: [1]})  # the phone learns the TV joined the first turn end (bad values dropped)
 
+    def test_game_time_kept_per_device(self):
+        tok = self.signup()
+        self.post("/api/sync", {"device": "tab", "label": "تبلت", "resetSeen": 0, "data": {"play": {"2026-12-1": {"puzzle": 120, "bad key!": 5}}}}, tok)
+        _, body = self.post("/api/sync", {"device": "x", "readonly": True, "all": True, "resetSeen": 0}, tok)
+        self.assertEqual(body["devices"]["tab"]["play"], {"2026-12-1": {"puzzle": 120}})
+        self.assertEqual(body["devices"]["tab"]["label"], "تبلت")
+
     def test_number_class(self):
         parent = self.signup()
         _, p = self.post("/api/pair/new")

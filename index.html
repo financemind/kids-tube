@@ -409,7 +409,7 @@ function load(k) { if (PREVIEW) return memory.has(k) ? memory.get(k) : null; try
 const LOCAL_TEST = NT.local;
 const API = PREVIEW || !NT.base ? null : NT.base + "/sync";
 function parse(k) { try { return JSON.parse(load(k) || "{}") || {}; } catch (e) { return {}; } }
-const mine = { watch: parse("watch"), vwatch: parse("vwatch"), turnEnds: parse("turnEnds"), joined: parse("joined"), pos: parse("pos"), pet: parse("pet") }; // pet: the little dinosaur game
+const mine = { watch: parse("watch"), vwatch: parse("vwatch"), play: parse("play"), turnEnds: parse("turnEnds"), joined: parse("joined"), pos: parse("pos"), pet: parse("pet") }; // play: seconds in games, per game, kept apart from watching // pet: the little dinosaur game
 /* Action log: every open, play, pause, home, end, time-up… with the time, the
    video and how long it was watched. Kept here until the server has it. */
 let logQueue = [];
@@ -430,11 +430,17 @@ let others = parse("others"); // last server reply, so starting offline still co
 let device = load("device");
 if (!device) { device = Math.random().toString(36).slice(2, 10) + Date.now().toString(36); save("device", device); }
 /* A plain name for this device, so the parents' report can tell them apart. */
+/* What kind of device this is, from the browser and the screen: a TV (TV browsers, or
+   Linux on an ARM chip without Android, like Noyan's TV, or the app set to TV mode),
+   a phone or a tablet (touch screen: the short side under 600 points is a phone),
+   else a laptop or computer. Kept with every action and every count. */
 function deviceLabel() {
-  const ua = navigator.userAgent;
-  if (/SmartTV|SMART-TV|Tizen|Web0S|webOS|BRAVIA|HbbTV|NetCast|Android TV|GoogleTV|AFT[A-Z]|CrKey|Roku|Xbox|PlayStation/i.test(ua)) return "تلویزیون";
-  if (/iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) || (/Android/.test(ua) && !/Mobile/.test(ua))) return "تبلت";
-  if (/iPhone|Mobi|Android/.test(ua)) return "گوشی";
+  const ua = navigator.userAgent, touch = navigator.maxTouchPoints > 0 || "ontouchstart" in window;
+  const short = Math.min(screen.width, screen.height);
+  if (/SmartTV|SMART-TV|Tizen|Web0S|webOS|BRAVIA|HbbTV|NetCast|Android TV|GoogleTV|AFT[A-Z]|CrKey|Roku|Xbox|PlayStation/i.test(ua)
+    || (/Linux/.test(ua) && !/Android/.test(ua) && /arm|aarch64/i.test(ua)) || load("tvMode") === "1") return "تلویزیون";
+  if (/iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return "تبلت";
+  if (touch && /Android|iPhone|Mobi/.test(ua)) return short < 600 ? "گوشی" : "تبلت";
   return "لپ‌تاپ یا کامپیوتر";
 }
 save("deviceLabel", deviceLabel());
@@ -1147,15 +1153,20 @@ function slowDown() {
 }
 /* The buttons over the video: shown for a few seconds after a key or a touch, then they fade
    away so the video fills the screen. While paused or between videos they stay. */
-let barTimer = 0;
+let barTimer = 0, barShownAt = 0;
 const theBar = () => document.querySelector("#stage .bar");
 function showBar() {
   const b = theBar(); if (!b) return;
+  if (b.classList.contains("away")) barShownAt = Date.now();
   b.classList.remove("away"); clearTimeout(barTimer);
   const playing = player && player.getPlayerState && player.getPlayerState() === YT.PlayerState.PLAYING;
   if (playing && $("cover").hidden) barTimer = setTimeout(() => b.classList.add("away"), 4000);
 }
-["pointerdown", "pointermove"].forEach((ev) => $("stage").addEventListener(ev, showBar, { passive: true }));
+// A touch on a hidden button only brings the buttons back: the tap that showed them does not also press one
+// (a child's hand on the screen was pausing, restarting and turning the video by itself).
+$("stage").addEventListener("pointerdown", showBar, { passive: true });
+$("stage").addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") showBar(); }, { passive: true });
+document.querySelector("#stage .bar").addEventListener("click", (e) => { if (Date.now() - barShownAt < 700) { e.stopPropagation(); e.preventDefault(); } }, true);
 function onState(e) {
   const S = YT.PlayerState;
   clearInterval(tick);
@@ -1797,7 +1808,13 @@ document.addEventListener("visibilitychange", () => {
 // Every 30 seconds: share counts with the other devices and notice when a break ends.
 setInterval(() => { sync().then(refreshHome); }, 30000);
 
-logAction("app", { ua: navigator.userAgent.slice(0, 200), size: innerWidth + "x" + innerHeight });
+logAction("app", { ua: navigator.userAgent.slice(0, 200), size: innerWidth + "x" + innerHeight, screen: screen.width + "x" + screen.height, kind: deviceLabel() });
+// Time in games, per game and per device, apart from watching (it does not use up turns): one second at a time while a game is open.
+setInterval(() => {
+  if (document.hidden || $("game").hidden || !game) return;
+  bump(mine.play, String(game.kind || "balloons").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40) || "game");
+  save("play", JSON.stringify(mine.play));
+}, 1000);
 /* Not logged in yet: show a QR code. A parent scans it with the phone, logs
    in and approves; this device then gets its own login and the app starts. */
 let pairTimer = null;

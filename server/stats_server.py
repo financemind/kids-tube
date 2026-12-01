@@ -338,7 +338,7 @@ def do_reset(fid, day):
     with lock:
         devices = read_json(fam_path(fid, "stats.json"), {})
         for d in devices.values():
-            for name in ("watch", "vwatch", "turnEnds", "joined"):
+            for name in ("watch", "vwatch", "play", "turnEnds", "joined"):
                 d.get(name, {}).pop(day, None)
         write_json(fam_path(fid, "stats.json"), devices)
         write_json(fam_path(fid, "reset"), {"at": at, "day": day})
@@ -785,7 +785,7 @@ def clean_event(ev, device, label):
     for k in ("v", "s"):
         if isinstance(ev.get(k), str) and KEY.match(ev[k]):
             out[k] = ev[k]
-    for k in ("ua", "size"):
+    for k in ("ua", "size", "screen", "kind"):  # kind: TV, phone, tablet or computer, as the device sees itself
         if isinstance(ev.get(k), str):
             out[k] = ev[k][:200]
     for k in ("t", "w", "from", "deg", "code", "ok", "no"):
@@ -909,7 +909,7 @@ def others(devices, me):
 def sync(fid, body):
     device, data = body["device"], body.get("data") or {}
     label = body.get("label")
-    mine = {"watch": clean_counts(data.get("watch")), "vwatch": clean_counts(data.get("vwatch")),
+    mine = {"watch": clean_counts(data.get("watch")), "vwatch": clean_counts(data.get("vwatch")), "play": clean_counts(data.get("play")),
             "turnEnds": clean_ends(data.get("turnEnds")), "joined": clean_joined(data.get("joined")), "pos": clean_pos(data.get("pos")), "pet": clean_pet(data.get("pet")),
             "label": label[:40] if isinstance(label, str) else "", "seen": now_ms()}
     reset, reset_day = reset_at(fid)
