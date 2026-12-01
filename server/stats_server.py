@@ -305,19 +305,22 @@ STAGES = range(0, 7)  # the child's stage: 0 under 18 months (no TV), 1 18-24 mo
 DEFAULT_STAGE = 4
 
 
-def games_set(fid, enabled, off, stage=None):
+def games_set(fid, enabled, off, stage=None, numclass=None):
     """The games part of the app: on or off for the family, which games are switched
-    off, and the child's stage (which games and controls fit him now)."""
+    off, the child's stage (which games and controls fit him now), and whether the
+    daily number class runs."""
     with lock:
         info = pin_info(fid)
         old = info.get("games") or {}
-        info["games"] = {"enabled": enabled, "off": off, "stage": old.get("stage", DEFAULT_STAGE) if stage is None else stage}
+        info["games"] = {"enabled": enabled, "off": off,
+                         "stage": old.get("stage", DEFAULT_STAGE) if stage is None else stage,
+                         "numclass": old.get("numclass", True) if numclass is None else numclass}
         write_json(fam_path(fid, "settings.json"), info)
 
 
 def family_games(fid):
     g = pin_info(fid).get("games") or {"enabled": False, "off": []}  # off until a parent switches them on
-    return {**g, "stage": g.get("stage", DEFAULT_STAGE)}
+    return {**g, "stage": g.get("stage", DEFAULT_STAGE), "numclass": g.get("numclass", True)}
 
 
 # ---------- one family's watch data ----------
@@ -363,7 +366,7 @@ def save_plan(fid, day, turns, minutes, extra=0, bedtime=None):
 # change made by a parent reaches the TV within seconds, without a refresh.
 LIVE = {}  # fid -> device -> status
 LIVE_FOR_MS = 30_000  # a status older than this is not "now" any more
-LIVE_STATES = {"video", "story", "game", "home", "rest", "pick", "pair"}
+LIVE_STATES = {"video", "story", "game", "home", "rest", "pick", "pair", "class"}
 
 
 def plans_changed_at(fid):
@@ -669,6 +672,49 @@ def lull_clean(fid, body):
         except OSError:
             pass
     return {"items": out}
+
+
+# ---------- the number class ----------
+# One small file per family: the child's step on the class ladder (None until the
+# first class has found it) and the last classes (day, step, right the first time,
+# tasks). The TV decides the next step (numclass-rules.js); this only keeps it.
+CLASS_STEPS = range(1, 8)
+CLASS_HISTORY = 60
+
+
+def class_read(fid):
+    d = read_json(fam_path(fid, "class.json"), None)
+    d = d if isinstance(d, dict) else {}
+    step = d.get("step")
+    return {"step": step if isinstance(step, int) and step in CLASS_STEPS else None,
+            "history": d.get("history") if isinstance(d.get("history"), list) else []}
+
+
+def is_int(v):
+    return isinstance(v, int) and not isinstance(v, bool)
+
+
+def class_save(fid, body):
+    """One class from the TV. None when the body is not valid."""
+    day, step, first, total, nxt = body.get("day"), body.get("step"), body.get("first"), body.get("total"), body.get("next")
+    if not (isinstance(day, str) and DAY.match(day) and is_int(step) and step in CLASS_STEPS
+            and is_int(first) and is_int(total) and 0 <= first <= total <= 20
+            and (nxt is None or (is_int(nxt) and nxt in CLASS_STEPS))):
+        return None
+    with lock:
+        d = class_read(fid)
+        d["history"] = (d["history"] + [{"day": day, "step": step, "first": first, "total": total}])[-CLASS_HISTORY:]
+        d["step"] = nxt
+        write_json(fam_path(fid, "class.json"), d)
+    return d
+
+
+def class_set(fid, step):
+    with lock:
+        d = class_read(fid)
+        d["step"] = step
+        write_json(fam_path(fid, "class.json"), d)
+    return d
 
 
 def clean_lines(x, most, length):
@@ -1172,6 +1218,18 @@ class Handler(BaseHTTPRequestHandler):
                 write_json(fam_path(fid, "lullabies/list.json"), d)
                 return self.reply(200, d)
             return self.reply(404, {"error": "not found"})
+        if path == "/api/class":
+            return self.reply(200, class_read(fid))
+        if path == "/api/class/save":
+            d = class_save(fid, body)
+            return self.reply(200, d) if d is not None else self.reply(400, {"error": "bad request"})
+        if path == "/api/class/set":
+            if s["kind"] != "parent":
+                return self.reply(403, {"error": "parents only"})
+            step = body.get("step")
+            if not (step is None or (is_int(step) and step in CLASS_STEPS)):
+                return self.reply(400, {"error": "bad request"})
+            return self.reply(200, class_set(fid, step))
         if path == "/api/rtc/diag":
             data = body.get("data")
             if body.get("role") not in RTC_ROLES or not isinstance(data, dict) or len(json.dumps(data)) > 8000:
@@ -1188,12 +1246,13 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/games":
             if s["kind"] != "parent":
                 return self.reply(403, {"error": "parents only"})
-            enabled, off, stage = body.get("enabled"), body.get("off"), body.get("stage")
+            enabled, off, stage, numclass = body.get("enabled"), body.get("off"), body.get("stage"), body.get("numclass")
             if not (isinstance(enabled, bool) and isinstance(off, list) and len(off) <= 30
                     and all(isinstance(k, str) and KEY.match(k) for k in off)
-                    and (stage is None or (isinstance(stage, int) and not isinstance(stage, bool) and stage in STAGES))):
+                    and (stage is None or (isinstance(stage, int) and not isinstance(stage, bool) and stage in STAGES))
+                    and (numclass is None or isinstance(numclass, bool))):
                 return self.reply(400, {"error": "bad request"})
-            games_set(fid, enabled, sorted(set(off)), stage)
+            games_set(fid, enabled, sorted(set(off)), stage, numclass)
             return self.reply(200, {"games": family_games(fid)})
         if path == "/api/theme":
             if s["kind"] != "parent":

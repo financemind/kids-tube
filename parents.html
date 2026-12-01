@@ -360,6 +360,15 @@ input.sw:disabled { opacity: .45; cursor: default; }
       <p class="note msg" id="huntMsg"></p>
     </section>
     <section>
+      <div class="head"><span class="ic">🦕</span><h2>کلاس عدد</h2></div>
+      <p class="note">هر روز اولین نوبت تلویزیون با یک کلاس کوتاه عدد با دایناسور کوچولو شروع می‌شود (از مرحلهٔ ۳). روز اول، کلاس خودش جای نویان را پیدا می‌کند. وقت کلاس از نوبت تماشا کم نمی‌شود.</p>
+      <label class="gameswitch"><b>کلاس عدد روشن باشد</b><input type="checkbox" class="sw" id="classOn"></label>
+      <p class="note" id="classInfo"></p>
+      <div class="quick"><button type="button" id="classDown"><b>یک پله عقب</b></button><button type="button" id="classUp"><b>یک پله جلو</b></button><button type="button" id="classAgain"><b>دوباره جایش را پیدا کن</b></button></div>
+      <p class="note msg" id="classMsg"></p>
+      <p class="src">ترتیب پله‌ها از روی وین ۱۹۹۰، سارنکا و کری ۲۰۰۸، گاندرسون و لوین ۲۰۱۱، گیبسون و همکاران ۲۰۲۰، و رامانی و زیگلر ۲۰۰۸ (کمی مطمئنیم تا هنوز معلوم نیست). قانون جلو رفتن از منبع نیست.</p>
+    </section>
+    <section>
       <div class="head"><span class="ic">🪜</span><h2>مرحلهٔ نویان</h2></div>
       <p class="note">هر مرحله تعیین می‌کند کدام بازی‌ها پیدا باشند و نویان با چه چیزی بازی کند. هر وقت چیز تازه‌ای یاد گرفت، یک مرحله بالا ببرید. سن‌ها تقریبی است؛ هر بچه با سرعت خودش جلو می‌رود.</p>
       <div class="stages" id="stageList"></div>
@@ -785,6 +794,7 @@ function showStages() {
 }
 function showGames() {
   showStages();
+  showClass();
   $("gamesOn").checked = gamesNow.enabled;
   $("petOn").checked = !gamesNow.off.includes("pet");
   $("huntOn").checked = !gamesNow.off.includes("hunt");
@@ -800,6 +810,26 @@ function showGames() {
     box.appendChild(l);
   }
 }
+const CLASS_STEPS = ["یک، دو، سه", "همین‌قدر بده، تا ۳", "شمردن تا ۵", "دسته‌های بزرگ‌تر، تا ۱۰", "بیشتر و کمتر، یکی بیشتر", "بازی صفحه‌ای ۱ تا ۱۰", "رقم‌ها"];
+let classNow = { step: null, history: [] };
+function showClass() {
+  $("classOn").checked = gamesNow.numclass !== false;
+  const s = classNow.step, week = classNow.history.filter((h) => Date.now() - new Date(h.day.replace(/-(\d)\b/g, "-0$1")).getTime() < 7 * 864e5).length;
+  $("classInfo").textContent = s == null ? "هنوز جای نویان پیدا نشده؛ اولین کلاس پیدایش می‌کند."
+    : `پلهٔ ${fa(s)} از ۷: «${CLASS_STEPS[s - 1]}». ${s < 7 ? `پلهٔ بعد: «${CLASS_STEPS[s]}». ` : ""}این هفته: ${fa(week)} کلاس ⭐`;
+  $("classDown").disabled = s == null || s <= 1; $("classUp").disabled = s == null || s >= 7;
+}
+async function loadClass() { const r = await NT.call("/class"); if (r.ok && r.body) classNow = r.body; showClass(); }
+async function setClass(step) {
+  $("classMsg").textContent = "صبر کنید…";
+  const r = await NT.call("/class/set", { step });
+  if (r.ok && r.body) { classNow = r.body; $("classMsg").textContent = "✔ ذخیره شد."; } else $("classMsg").textContent = "ذخیره نشد. دوباره بزنید.";
+  showClass();
+}
+$("classOn").onchange = () => saveGames({ enabled: gamesNow.enabled, off: gamesNow.off, numclass: $("classOn").checked }, "classMsg");
+$("classUp").onclick = () => setClass(Math.min(7, (classNow.step || 1) + 1));
+$("classDown").onclick = () => setClass(Math.max(1, (classNow.step || 1) - 1));
+$("classAgain").onclick = () => setClass(null);
 async function saveGames(next, msg = "gamesMsg") {
   $(msg).textContent = "صبر کنید…";
   const r = await NT.call("/games", next);
@@ -945,7 +975,7 @@ gate.then(() => Promise.all([fetch("videos.json", { cache: "no-cache" }).then((r
     $("petNow").textContent = `🦖 دایناسور کوچولو: ${st} (${fa(pet.care)} بار مراقبت${next})`;
   } else if (pet && pet.care === 0 && !pet.hatched) $("petNow").textContent = "";
   themeNow = (all && all.theme) || ""; showThemes();
-  gamesNow = (all && all.games) || gamesNow; showGames();
+  gamesNow = (all && all.games) || gamesNow; showGames(); loadClass();
   $("gamesOn").onchange = () => saveGames({ enabled: $("gamesOn").checked, off: gamesNow.off });
   // The little dinosaur: on its own switch (kept in the same "off" list on the server).
   $("huntOn").onchange = () => saveGames({ enabled: gamesNow.enabled, off: $("huntOn").checked ? gamesNow.off.filter((x) => x !== "hunt") : [...gamesNow.off, "hunt"] }, "huntMsg");

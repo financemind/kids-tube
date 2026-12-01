@@ -79,6 +79,23 @@ const PART = { start: "اول فیلم", mid: "وسط فیلم", end: "آخر ف
 const SHOW = { bluey: "بلوئی", peppa: "پپا", paw: "سگ‌های نگهبان", blaze: "بلیز", bing: "بینگ", sesame: "کوچهٔ سسمی", numberblocks: "نامبربلاکس",
   blippi: "بلیپی", lego: "ساختن لگو", songs: "آهنگ", babyeinstein: "بیبی انیشتین", sarahduck: "سارا و اردک", danieltiger: "دنیل ببره", puffin: "جزیرهٔ پافین", postman: "پستچی پت" };
 
+// The number class on the TV: one short line for the parent for each kind of task.
+const GUIDE = {
+  pick: (n) => `با انگشتش جاهای خالی را بشمارید: ${Array.from({ length: n }, (_, i) => fa(i + 1)).join("، ")}. بعد بپرسید: «کدوم کارت همین‌قدره؟»`,
+  give: (n) => `بپرسید: «چندتا لازمه؟» با هم بشمارید و یکی‌یکی بگذارید. آخرش: «پس چندتا شد؟»`,
+  more: () => `بپرسید: «کدوم سبد بیشتره؟ از کجا فهمیدی؟»`,
+  onemore: (n) => `بگویید: «یکی دیگه اومد! حالا چندتا شد؟» با هم بشمارید.`,
+  numeral: (n) => `اول با هم بشمارید، بعد بپرسید: «کدوم عدد؟»`,
+  board: () => `هر خانه که دایناسور می‌رود، عددش را بلند بگویید: یک، دو، سه…`,
+};
+function drawClass(d) {
+  const [kind, n] = String(d.title || "").split(":");
+  $("nowBox").hidden = true;
+  const g = GUIDE[kind];
+  $("qBox").innerHTML = `<div class="q"><div class="tag">🦕 کلاس عدد</div><div class="text" style="font-size:22px"></div><p class="tip">آرام و با حوصله. هر جوابی خوب است.</p></div>`;
+  $("qBox").querySelector(".text").textContent = g ? g(+n || 0) : "نویان در کلاس عدد است. کنارش بنشینید و با هم بشمارید.";
+  shown = -1;
+}
 // Questions written from each video's own captions (a few videos so far); the rest get the show's general ones.
 let VQ = {};
 fetch("video-questions.json?v=2").then((r) => r.json()).then((j) => { VQ = j || {}; vid = null; tick(); }).catch(() => {});
@@ -150,9 +167,10 @@ function showCount() {
 function tick() {
   const d = lastLive;
   if (!d) return;
+  if (d.state === "class") return drawClass(d);
   const playing = d.state === "video";
   if (playing && d.v !== vid) newVideo(d);
-  if (!vid) return;
+  if (!vid) { if ($("qBox").querySelector(".tag") && $("qBox").querySelector(".tag").textContent.includes("کلاس")) $("qBox").innerHTML = ""; return; } // the class ended
   const over = !playing || d.v !== vid; // the video ended or the TV moved on: the end question is due
   const t = (d.t || 0) + (playing && d.playing ? Math.max(0, (Date.now() + serverSkew - d.at) / 1000) : 0);
   const dur = d.d || 0;
@@ -170,10 +188,11 @@ async function poll() {
   if (r.ok && r.body) {
     serverSkew = (r.body.now || Date.now()) - Date.now();
     const list = Object.values(r.body.devices || {}).sort((a, b) => b.at - a.at);
-    const tv = list.find((d) => d.state === "video") || list[0] || null;
+    const tv = list.find((d) => d.state === "video" || d.state === "class") || list[0] || null;
     lastLive = tv;
     if (!tv) say("الان هیچ تلویزیونی برنامه را باز ندارد.");
     else if (tv.state === "video") say(`وصل است به «${tv.label || "تلویزیون"}».`);
+    else if (tv.state === "class") say("نویان در کلاس عدد است.");
     else if (vid) say("فیلم تمام شد. اگر سؤال آخر مانده، الان وقتش است.");
     else say("تلویزیون الان فیلم پخش نمی‌کند. وقتی فیلم شروع شد، سؤال‌ها اینجا می‌آیند.");
     tick();

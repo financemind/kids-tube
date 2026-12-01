@@ -493,6 +493,7 @@ async function sync(again = true) {
    turn, the app syncs at once and the screen follows, with no refresh. */
 let plansAt = null, liveBusy = false;
 function liveState() {
+  if (window.classLive) { const c = classLive(); if (c) return c; } // in the number class (numclass.js)
   if (!$("pair").hidden) return { state: "pair" };
   if (!$("stage").hidden) {
     const now = { state: storyMode ? "story" : "video", v: playingId || undefined, s: playingCat ? playingCat.key : undefined, title: playingTitle };
@@ -911,6 +912,7 @@ function openStory(st) {
 function renderGrid() {
   const st = renderBudget();
   lastMode = st.mode;
+  if (st.mode === "watch" && window.classDue && classDue()) { startClass(renderGrid); return; } // the first turn of the day starts with the number class (numclass.js)
   $("grid").innerHTML = "";
   if (stageNow() === 0) { // under 18 months: no videos or games at all, just a friendly "let's play together"
     $("rest").hidden = false; $("home").classList.add("resting"); $("storyList").innerHTML = ""; $("todayTopic").hidden = true;
@@ -1680,6 +1682,7 @@ function onColor(c) {
   else if (c === "blue") press($("rotateBtn"));
 }
 document.addEventListener("keydown", (e) => {
+  if (window.classKey && window.classKey(e)) { e.preventDefault(); return; } // the number class takes every key while it is open (numclass.js)
   if (window.bookKey && window.bookKey(e.key)) { e.preventDefault(); return; } // Noyan's own stories (mystory.js)
   const color = COLOR_KEYS[e.keyCode] || COLOR_KEYS[e.key];
   if (color) { e.preventDefault(); onColor(color); return; }
@@ -1771,7 +1774,9 @@ else Promise.all([fetch("videos.json", { cache: "no-cache" }).then((r) => r.json
 <script src="mystory.js?v=1"></script>
 <script src="toys.js?v=1"></script>
 <script src="lullaby.js?v=1"></script>
-<script src="pick.js?v=1"></script><!-- the same for mystory.js -->
+<script src="pick.js?v=1"></script>
+<script src="numclass-rules.js?v=1"></script>
+<script src="numclass.js?v=1"></script><!-- the same for mystory.js -->
 <script src="https://www.youtube.com/iframe_api"></script>
 </body>
 </html>

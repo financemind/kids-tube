@@ -327,6 +327,30 @@ class ServerTest(unittest.TestCase):
         for bad in (7, -1, "2", True):
             self.assertEqual(self.post("/api/games", {"enabled": True, "off": [], "stage": bad}, parent)[0], 400)
 
+    def test_number_class(self):
+        parent = self.signup()
+        _, p = self.post("/api/pair/new")
+        self.post("/api/pair/approve", {"code": p["code"]}, parent)
+        tv = self.post("/api/pair/wait", {"pair": p["pair"]})[1]["token"]
+        self.assertEqual(self.post("/api/class", {}, tv)[1], {"step": None, "history": []})
+        _, d = self.post("/api/class/save", {"day": "2026-12-1", "step": 2, "first": 0, "total": 0, "next": 2}, tv)
+        self.assertEqual(d["step"], 2)
+        _, d = self.post("/api/class/save", {"day": "2026-12-2", "step": 2, "first": 4, "total": 4, "next": 3}, tv)
+        self.assertEqual((d["step"], len(d["history"]), d["history"][-1]["first"]), (3, 2, 4))
+        for bad in ({"day": "x", "step": 2, "first": 0, "total": 0, "next": 2}, {"day": "2026-12-2", "step": 8, "first": 0, "total": 0, "next": 2},
+                    {"day": "2026-12-2", "step": 2, "first": 5, "total": 4, "next": 2}, {"day": "2026-12-2", "step": 2, "first": 0, "total": 0, "next": True}):
+            self.assertEqual(self.post("/api/class/save", bad, tv)[0], 400)
+        self.assertEqual(self.post("/api/class/set", {"step": 5}, tv)[0], 403)  # only a parent moves the step by hand
+        self.assertEqual(self.post("/api/class/set", {"step": 5}, parent)[1]["step"], 5)
+        self.assertEqual(self.post("/api/class/set", {"step": None}, parent)[1]["step"], None)  # find the level again
+        for i in range(70):
+            self.post("/api/class/save", {"day": "2026-12-3", "step": 1, "first": 1, "total": 1, "next": 1}, tv)
+        self.assertEqual(len(self.post("/api/class", {}, tv)[1]["history"]), 60)  # only the last 60 classes are kept
+        self.assertTrue(self.post("/api/games", {"enabled": True, "off": []}, parent)[1]["games"]["numclass"])  # on by default
+        self.assertFalse(self.post("/api/games", {"enabled": True, "off": [], "numclass": False}, parent)[1]["games"]["numclass"])
+        self.assertFalse(self.post("/api/games", {"enabled": True, "off": []}, parent)[1]["games"]["numclass"])  # kept when not sent
+        self.assertEqual(self.post("/api/games", {"enabled": True, "off": [], "numclass": "no"}, parent)[0], 400)
+
     def test_toy_cupboard_and_missions(self):
         parent = self.signup()
         _, p = self.post("/api/pair/new")
@@ -358,11 +382,11 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.post("/api/plan", {"day": "2026-11-22", "turns": 4, "minutes": 15, "bedtime": 1861}, parent)[0], 400)
         _, pl = self.post("/api/plan", {"day": "2026-11-22", "turns": 4, "minutes": 15}, parent)
         self.assertNotIn("bedtime", pl["plans"]["2026-11-22"])  # back to the usual time
-        self.assertEqual(self.post("/api/sync", {"device": "tv", "resetSeen": 0, "data": {}}, tv)[1]["games"], {"enabled": False, "off": [], "stage": 4})
+        self.assertEqual(self.post("/api/sync", {"device": "tv", "resetSeen": 0, "data": {}}, tv)[1]["games"], {"enabled": False, "off": [], "stage": 4, "numclass": True})
         self.assertEqual(self.post("/api/games", {"enabled": True, "off": ["car"]}, tv)[0], 403)
         self.assertEqual(self.post("/api/games", {"enabled": "yes", "off": []}, parent)[0], 400)
         self.assertEqual(self.post("/api/games", {"enabled": False, "off": ["car", "car", "simon"]}, parent)[0], 200)
-        self.assertEqual(self.post("/api/sync", {"device": "tv", "resetSeen": 0, "data": {}}, tv)[1]["games"], {"enabled": False, "off": ["car", "simon"], "stage": 4})
+        self.assertEqual(self.post("/api/sync", {"device": "tv", "resetSeen": 0, "data": {}}, tv)[1]["games"], {"enabled": False, "off": ["car", "simon"], "stage": 4, "numclass": True})
 
     def test_game_scores_reach_the_report(self):
         parent = self.signup()
