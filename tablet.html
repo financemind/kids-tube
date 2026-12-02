@@ -46,6 +46,11 @@ body { background: #ddd5c2; font-family: system-ui, sans-serif; color: #2b2b3a; 
 #tools button.on { transform: translateY(-.4vmin); }
 #tools svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 .3vmin .3vmin rgba(60, 45, 20, .25)); }
 /* where the tool will touch: a small dot for the pencil, a circle the size of the eraser */
+/* The iPad lets a page make sound only after a real tap (a drawn line never counts): while the
+   sound is still locked, one big soft button over the book asks for that tap, then goes away. */
+#tapStart { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; background: rgba(240, 232, 214, .55); border: 0; padding: 0; cursor: pointer; }
+#tapStart span { display: grid; justify-items: center; gap: 2vmin; padding: 5vmin 7vmin; border-radius: 6vmin; background: #fffaf0; box-shadow: 0 1vmin 3vmin rgba(60, 45, 20, .25); font: 700 4.4vmin/1.3 inherit; font-size: 4.4vmin; color: #4a463e; }
+#tapStart svg { width: 30vmin; height: 9vmin; }
 #nib { position: fixed; left: 0; top: 0; z-index: 40; pointer-events: none; border-radius: 50%; display: none; will-change: transform; }
 #nib.pen { background: rgba(74, 70, 64, .6); box-shadow: 0 0 0 1.5px rgba(250, 245, 232, .85); }
 #nib.erase { border: 1.5px solid rgba(74, 70, 64, .6); background: rgba(250, 247, 240, .25); box-shadow: 0 0 0 1px rgba(250, 245, 232, .7), inset 0 0 0 1px rgba(250, 245, 232, .5); }
@@ -270,15 +275,38 @@ function rubOut(ctx, m, a, b, rand) {
 // - a straight line reads on through one steady stroke of the recording; a turn jumps to a new
 //   place (the texture changes as with a real pencil), and a sharp turn or going back gives the
 //   little catch a real pencil or eraser makes.
-// Three ways to play it, to compare by hand (tablet.html?snd=a, b or c):
+// Ways to play it, to compare by hand (tablet.html?snd=a … e); e, the family's choice, is the default:
 // a, b: the "-flat" recordings (their own strokes taken out, only the paper's texture left) play
 //   as one steady stream; the hand alone sets how loud and how bright it is. In b the texture also
 //   runs faster when the hand is fast, as the paper's grain passes under a quicker pencil.
 // c: the first way, small overlapping pieces of the recordings (below).
-const SND = (/[?&]snd=([abc])/.exec(location.search) || [, "a"])[1], STREAM = SND !== "c";
+// d, e: the pencil follows the hand by the rules of pencil-voice (github.com/tanishmisra9/pencil-voice, MIT):
+//   the loudness changes little with speed, the pitch not at all; tiny paper crackles come per distance
+//   drawn (a quick hand crosses more grains); a downstroke is a little fuller, an upstroke lighter; tight
+//   curves are softer; a short tick where the pencil lands and where it turns sharply. d makes the whole
+//   sound (sounds/pencil-voice.js, its bands fitted to a real pencil); e plays our own pencil recording
+//   under the same rules. The eraser stays as in a.
+const SND = (/[?&]snd=([abcde])/.exec(location.search) || [, "e"])[1], STREAM = SND !== "c", VOICE = SND === "d" || SND === "e";
 const GRAIN = 0.075, STEP = GRAIN / 2, HANN = new Float32Array(64).map((_, i) => Math.sin(Math.PI * i / 63) ** 2);
+// The sound's first minute, sent to our server (/api/diag), to see on the real iPad where the
+// time goes before the pencil is heard: files arriving, decoding, the sound being allowed.
+const T0 = performance.now(), slog = [];
+let slogTimer = null, slogSent = false;
+function tlog(k, extra) {
+  if (slogSent || performance.now() - T0 > 90000) return;
+  let a = null; try { a = audio && audio.ac; } catch (e) { /* not made yet */ }
+  slog.push(Object.assign({ ms: Math.round(performance.now() - T0), k, st: a ? a.state : "-", ct: a ? Math.round(a.currentTime * 1000) : 0 }, extra || {}));
+  clearTimeout(slogTimer); slogTimer = setTimeout(sendSlog, 4000);
+}
+function sendSlog() {
+  if (!window.NT || !NT.base || !NT.token() || !slog.length) return;
+  NT.call("/diag", { device: (localStorage.getItem("device") || "tablet").slice(0, 40), events: [{ k: "tablet-sound", ua: navigator.userAgent, rate: (() => { try { return audio.ac.sampleRate; } catch (e) { return 0; } })(), trail: slog.slice(0, 300) }] });
+  if (performance.now() - T0 > 60000) slogSent = true;
+}
+tlog("page");
 const bankFiles = {}; // fetched as the page opens, so the first line already has its sound
-for (const name of ["pencil", "eraser"]) bankFiles[name] = Promise.all([fetch(`sounds/${name}${STREAM ? "-flat" : ""}.m4a`).then((r) => r.arrayBuffer()), fetch(`sounds/${name}${STREAM ? "-flat" : ""}.json`).then((r) => r.json())]).catch(() => null);
+for (const name of ["pencil", "eraser"]) bankFiles[name] = Promise.all([fetch(`sounds/${name}${STREAM ? "-flat" : ""}.m4a`).then((r) => r.arrayBuffer()), fetch(`sounds/${name}${STREAM ? "-flat" : ""}.json`).then((r) => r.json())])
+  .then((got) => { tlog("fetched", { b: name, bytes: got[0].byteLength }); return got; }).catch((e) => { tlog("fetch-fail", { b: name, e: String(e) }); return null; });
 let audio = null;
 function pencilSound() {
   if (audio) return audio;
@@ -288,18 +316,48 @@ function pencilSound() {
     const comp = ac.createDynamicsCompressor(); comp.threshold.value = -20; comp.knee.value = 12; comp.ratio.value = 3; comp.attack.value = 0.004; comp.release.value = 0.12;
     master.connect(comp); comp.connect(ac.destination); // a gentle limit: a fast scribble never gets loud or harsh
     audio = { ac, master, banks: {} };
+    if (VOICE) makeVoice(ac);
+    tlog("context"); ac.onstatechange = () => tlog("state");
     for (const name of Object.keys(bankFiles)) bankFiles[name].then((got) => {
       if (!got) return;
+      tlog("decoding", { b: name });
       ac.decodeAudioData(got[0].slice(0), (buf) => {
+        tlog("decoded", { b: name, dur: Math.round(buf.duration * 10) / 10 });
         const out = ac.createGain(); out.gain.value = 0; out.connect(audio.master);
         const lp = ac.createBiquadFilter(); lp.type = "lowpass"; lp.Q.value = 0.4; lp.frequency.value = 3000; lp.connect(out);
         const byQ = got[1].q.map((q, i) => [q, i]).sort((x, y) => x[0] - y[0]);
         audio.banks[name] = { name, buf, map: got[1], byQ, out, lp, src: null, pos: 0, next: 0, on: false, v: 0, press: 0.5, turn: 0, moved: 0 };
-      }, () => {});
+      }, (e) => tlog("decode-fail", { b: name, e: String(e) }));
     });
   } catch (e) { audio = { ac: null, banks: {} }; }
   return audio;
 }
+// The iPad lets a page make sound only from a finished tap (lifting the finger or pencil, a
+// click, a key), not from touching down. So the sound is made ready as the page opens (the
+// recordings decoded while still silent), and the first lift, click or key switches it on with a
+// tiny silent sound; until then each touch tries again.
+pencilSound();
+function unlockSound(ev) {
+  const a = audio; if (!a || !a.ac || a.ac.state === "running") return;
+  tlog("unlock", { on: ev && ev.type });
+  try {
+    const p = a.ac.resume(); if (p && p.then) p.then(() => tlog("resumed", { on: ev && ev.type }), (e) => tlog("resume-fail", { on: ev && ev.type, e: String(e) }));
+    const src = a.ac.createBufferSource(); src.buffer = a.ac.createBuffer(1, 1, a.ac.sampleRate); src.connect(a.ac.destination); src.start(0);
+  } catch (e) { /* tried again on the next touch */ }
+}
+for (const type of ["pointerdown", "pointerup", "touchstart", "touchend", "click", "keydown"]) document.addEventListener(type, unlockSound, { capture: true, passive: true });
+function askForTap() { // the sound is locked: one tap on the big button turns it on (see #tapStart)
+  const a = audio; if (!a || !a.ac || a.ac.state === "running" || document.getElementById("tapStart")) return;
+  const b = document.createElement("button");
+  b.id = "tapStart"; b.setAttribute("aria-label", "شروع");
+  const pen = document.querySelector('#tools button[data-t="pen"] svg');
+  b.innerHTML = "<span>" + (pen ? pen.outerHTML : "") + "بزن تا شروع کنیم</span>";
+  const done = () => { if (a.ac.state === "running") b.remove(); };
+  b.addEventListener("click", (e) => { unlockSound(e); tlog("start-tap"); setTimeout(() => b.remove(), 150); });
+  a.ac.addEventListener("statechange", done);
+  document.body.appendChild(b);
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(askForTap, 300); }); // back to the page and the iPad locked the sound again
 function placeFor(b, target) { // a place in the recording about as bright as wanted
   let lo = 0, hi = b.byQ.length - 1;
   while (lo < hi) { const mid = (lo + hi) >> 1; if (b.byQ[mid][0] < target) lo = mid + 1; else hi = mid; }
@@ -322,6 +380,79 @@ function accent(b, amp, len = 0.03) { // the little catch: a short, louder piece
   const ac = audio.ac, t = ac.currentTime + 0.002, src = ac.createBufferSource(), g = ac.createGain();
   src.buffer = b.buf; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(amp, t + 0.003); g.gain.exponentialRampToValueAtTime(0.001, t + len);
   src.connect(g); g.connect(audio.master); src.start(t, placeFor(b, 85), len + 0.01);
+}
+// ---- d, e: the pencil as pencil-voice plays it ----
+const PV = { // pencil-voice's "graphite": a soft pencil on drawing paper (its numbers, unchanged)
+  bands: [[125, .2642], [160, .2508], [200, .259], [250, .3536], [315, .3415], [400, .8402], [500, 2.9578], [630, 1.7818], [800, 1.2744], [1000, .7346],
+    [1250, .4433], [1600, .7825], [2000, .1139], [2500, .3271], [3150, .0027], [4000, .0113], [5000, .1507], [6300, .3565], [8000, .4593], [10000, .8227]].map(([f, g]) => ({ f, q: 4.3, g })),
+  hp: 100, outGain: .3655, floor: .085, max: .23, fullSpeed: 900, downWeight: .15, curvatureSoft: .35, curvatureScale: 30, brightness: .35,
+  toothPerPx: .6, tooth: .5, toothFreq: 3400, toothDecay: .0025, pan: .6, attack: .012, release: .04, releaseAfterMs: 80, tick: .5, touch: .35,
+};
+const BED_RMS = 0.207; // how loud pencil-voice's own band bed is (measured offline: RMS at pressure 1); our recording in e
+// is set 1.6 times that, so with its quieter crackle it ends as loud as d (measured: within 1 dB)
+let voice = null;
+// e: only the hiss of our recording, no clicks (the family heard the paper crackle and the ticks as a "tak tak"
+// in it): no paper crackle, no tick where the pencil lands or turns; and one steady tone, in the middle (the tone
+// moving with the direction sounded "alien"). Its recording is sounds/pencil-hiss.m4a: only the plain-hiss parts
+// of ours (make_sound_bank.py --clean), since the AI-made recording whistles here and there. d keeps all of it.
+const CLICKS = SND !== "e";
+function makeVoice(ac) {
+  if (!ac.audioWorklet) return;
+  ac.audioWorklet.addModule("sounds/pencil-voice.js").then(() => {
+    const node = new AudioWorkletNode(ac, "pencil-voice", { numberOfInputs: 0, outputChannelCount: [1],
+      processorOptions: { bands: PV.bands, hp: PV.hp, outGain: PV.outGain * 2 /* +6 dB: pencil-voice is made for headphones and laptops, the iPad speaker is small */, tooth: SND === "e" ? 0 : PV.tooth, toothFreq: PV.toothFreq, toothDecay: PV.toothDecay } });
+    const pan = ac.createStereoPanner(); node.connect(pan); pan.connect(ac.destination);
+    voice = { node, pan, P: (n) => node.parameters.get(n), release: 0 };
+    tlog("voice-ready");
+    if (SND === "e") fetch("sounds/pencil-hiss.m4a").then((r) => r.arrayBuffer()).then((ab) => ac.decodeAudioData(ab, (buf) => {
+      const data = buf.getChannelData(0).slice(0);
+      node.port.postMessage({ type: "sample", data, rate: buf.sampleRate, level: BED_RMS * 1.6 }, [data.buffer]);
+    })).catch((e) => tlog("hiss-fail", { e: String(e) }));
+  }, (e) => tlog("voice-fail", { e: String(e) }));
+}
+function voiceTouch() { if (voice && audio.ac.state === "running") { voice.node.port.postMessage({ type: "land" }); if (CLICKS) voice.node.port.postMessage({ type: "burst", amp: PV.touch }); } }
+function voiceStop() { if (!voice) return; clearTimeout(voice.release); const t = audio.ac.currentTime; voice.P("pressure").setTargetAtTime(0, t, PV.release); voice.P("toothRate").setTargetAtTime(0, t, PV.release); }
+// One bit of line, in screen pixels: speed (px/s), down (-1 straight up ... 1 straight down), curvature (1/px).
+function voiceMove(x, speed, down, curvature, press) {
+  if (!voice || audio.ac.state !== "running" || !(speed > 0)) return;
+  const s = PV, t = audio.ac.currentTime, tight = 1 - 1 / (1 + s.curvatureScale * Math.abs(curvature));
+  const level = (s.floor + (s.max - s.floor) * Math.min(1, speed / s.fullSpeed)) * (1 + s.downWeight * down) * (1 - s.curvatureSoft * tight)
+    * (0.7 + 0.6 * press); // the Apple Pencil pressed harder is a little louder (RealPen ties loudness to pressure too)
+  voice.P("pressure").setTargetAtTime(level, t, s.attack);
+  if (CLICKS) voice.P("brightness").setTargetAtTime(-down * s.brightness, t, 0.03); // e: one steady tone (a moving tone sounded "alien")
+  voice.P("toothRate").setTargetAtTime(speed * s.toothPerPx, t, 0.02);
+  if (CLICKS) voice.pan.pan.setTargetAtTime(Math.max(-1, Math.min(1, s.pan * (x / Math.max(1, innerWidth) * 2 - 1))), t, 0.05);
+  clearTimeout(voice.release); voice.release = setTimeout(voiceStop, s.releaseAfterMs);
+}
+// The hand's path on the screen, every 2 px, as pencil-voice reads a stroke: the heading over 4 px, the
+// curvature as the heading's change per px, a sharp turn as more than 100 degrees within 28 px.
+function voiceFollow(tch, c, press) {
+  const v = tch.v || (tch.v = { pts: [], len: 0, trail: [[c.timeStamp, 0]], tickAt: -1e9 });
+  const last = v.pts[v.pts.length - 1];
+  if (last) {
+    const d = Math.hypot(c.clientX - last[0], c.clientY - last[1]);
+    if (d < 2) return;
+    v.len += d;
+  }
+  const n = v.pts.length, back2 = v.pts[n - 2];
+  const head = back2 ? Math.atan2(c.clientY - back2[1], c.clientX - back2[0]) : (last ? Math.atan2(c.clientY - last[1], c.clientX - last[0]) : null);
+  v.pts.push([c.clientX, c.clientY, v.len, head]); if (v.pts.length > 40) v.pts.shift();
+  v.trail.push([c.timeStamp, v.len]);
+  while (v.trail.length > 2 && c.timeStamp - v.trail[1][0] >= 50) v.trail.shift();
+  const speed = (v.len - v.trail[0][1]) / Math.max(16, c.timeStamp - v.trail[0][0]) * 1000;
+  const angle = (a, b) => { let d = Math.abs(a - b) % (2 * Math.PI); return d > Math.PI ? 2 * Math.PI - d : d; };
+  let curvature = 0, down = 0;
+  if (head !== null) {
+    down = Math.sin(head);
+    const prev = v.pts[v.pts.length - 3];
+    if (prev && prev[3] !== null) curvature = angle(head, prev[3]) / Math.max(1, v.len - prev[2]);
+    for (let i = v.pts.length - 2; i >= 0 && v.len - v.pts[i][2] <= 28; i--) {
+      if (v.pts[i][3] !== null && angle(head, v.pts[i][3]) > 100 * Math.PI / 180 && v.len - v.tickAt > 28) {
+        v.tickAt = v.len; if (CLICKS && audio.ac.state === "running") voice.node.port.postMessage({ type: "burst", amp: PV.tick }); break;
+      }
+    }
+  }
+  voiceMove(c.clientX, speed, down, curvature, press);
 }
 function stream(b, t) { // a: the texture as one steady stream, from a new place in it each time
   const src = audio.ac.createBufferSource();
@@ -346,8 +477,11 @@ function quiet(b) {
 }
 setInterval(() => { if (audio && audio.ac) for (const b of Object.values(audio.banks)) if (b.on) pump(b); }, 12);
 // One bit of line: speed in page units per millisecond, the turn in radians since the last bit.
+let fed = 0;
 function feed(name, speed, press, turn) {
   const a = pencilSound(); if (!a.ac) return;
+  if (fed < 3 || (fed < 400 && fed % 40 === 0)) tlog("feed", { b: name, has: !!a.banks[name], on: !!(a.banks[name] && a.banks[name].on), g: a.banks[name] ? Math.round(a.banks[name].out.gain.value * 100) : -1 });
+  fed++;
   if (a.ac.state === "suspended") a.ac.resume();
   const b = a.banks[name]; if (!b) return;
   // How fast, from 0 to 1: it grows quickly at first and then levels off, so a fast scribble is
@@ -370,7 +504,7 @@ function tap(press = 0.5) { // the pencil touching the paper: a small soft tick
   if (a.ac.state === "suspended") a.ac.resume();
   const b = a.banks.pencil; if (b) accent(b, 0.12 + press * 0.2, 0.02);
 }
-function hush() { if (audio && audio.ac) for (const b of Object.values(audio.banks)) quiet(b); }
+function hush() { if (audio && audio.ac) for (const b of Object.values(audio.banks)) quiet(b); voiceStop(); }
 function rustle() { // a page turning: a soft paper swish
   const a = pencilSound(); if (!a.ac) return;
   const ac = a.ac, len = ac.sampleRate * 0.5, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
@@ -450,7 +584,7 @@ book.addEventListener("pointerdown", (e) => {
   e.preventDefault(); try { book.setPointerCapture(e.pointerId); } catch (err) {}
   const tool = (e.buttons & 32) ? "erase" : hand; // a pen's own eraser end (Surface and others) erases too
   const press = penPress(e), tilt = penTilt(e);
-  if (tool === "pen") tap(press);
+  if (tool === "pen") { if (VOICE) voiceTouch(); else tap(press); }
   const m = mapper(leaf), [x, y] = m.from(e.clientX, e.clientY), page = +leaf.dataset.page;
   const st = { seed: (Math.random() * 1e9) | 0, tool, pts: [[x, y, 0, press, tilt]] };
   (ink[page] = ink[page] || []).push(st);
@@ -491,7 +625,7 @@ book.addEventListener("pointermove", (e) => {
     tch.dir = dir;
     if (tch.st.tool === "erase") { rubOut(tch.ctx, tch.m, prev, p, tch.rand); rub(speed, press, turn); continue; }
     segment(tch.ctx, tch.m, prev, p, tch.rand); segment(tch.gtx, tch.m, prev, p, tch.grand);
-    scratch(speed, press, turn);
+    if (VOICE && voice) voiceFollow(tch, c, press); else scratch(speed, press, turn);
   }
 });
 const lift = (e) => { if (back && back.id === e.pointerId) back = null; if (!touches[e.pointerId]) return;
@@ -536,8 +670,23 @@ function startBook(startAt) {
   pf.on("changeOrientation", () => setTimeout(afterTurn, 50));
   pf.on("update", () => setTimeout(() => flipEl.querySelectorAll(".leaf").forEach(sized), 50));
   setTimeout(afterTurn, 100);
-  window.__book = { pf, get idx() { return idx; }, openPages, sound: () => audio, pencilSound, feed, hush }; // for checking from the console
+  window.__book = { pf, get idx() { return idx; }, openPages, sound: () => audio, pencilSound, feed, hush, askForTap, voice: () => voice }; // for checking from the console
 }
+// Turning a page: StPageFlip finishes a turn only if the page's corner is let go past the far edge of the
+// page, which a finger on a full-screen book can never reach, so the page always fell back. Now, once a
+// page has been pulled a little (about a seventh of the screen), it goes on by itself, faster than the hand, as a real
+// page does once it is lifted over; pulled less and let go, it falls back.
+const TURN_AT = 8; // StPageFlip's own measure of the turn: 8 is about a seventh of the screen's width pulled
+function autoTurn() {
+  if (!pf || pf.getState() !== "user_fold") return;
+  const fc = pf.getFlipController && pf.getFlipController();
+  if (!fc || !fc.calc || fc.calc.getFlippingProgress() < TURN_AT) return;
+  pf.isUserTouch = false; // the hand no longer leads: its next moves and its lift are not the book's
+  const r = fc.getBoundsRect(), pos = fc.calc.getPosition();
+  fc.setState("flipping"); // turning now: not again on the next move, the hand can't fold it, and the page rustles
+  fc.animateFlippingTo(pos, { x: -r.pageWidth, y: fc.calc.getCorner() === "bottom" ? r.height : 0 }, true);
+}
+for (const type of ["pointermove", "touchmove", "mousemove"]) addEventListener(type, () => setTimeout(autoTurn, 0), { passive: true });
 addEventListener("resize", () => setTimeout(() => {
   if (pf && isWide() !== wideNow) { const i = at; startBook(isWide() ? N - 1 - Math.max(0, i) : Math.max(0, i)); return; } // turned the tablet: build the book again for one or two pages (the pencil lines are kept)
   flipEl.querySelectorAll(".leaf").forEach(redraw);
@@ -570,6 +719,7 @@ async function boot() {
   if (NT.base) { const r = await NT.call("/class"); if (r.ok && r.body && r.body.step) step = r.body.step; }
   await loadToys(); // Noyan's own toys for the pictures (if the cupboard has photos)
   list = pages(); startBook();
+  askForTap();
 }
 boot();
 })();

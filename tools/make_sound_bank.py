@@ -1,7 +1,9 @@
 """Makes a sound bank for the worksheet pencil or eraser (tablet.html) from recordings.
 
-    python3 make_sound_bank.py [--flat] <name> <out-dir> <recording> [<recording> ...]
+    python3 make_sound_bank.py [--flat] [--clean] <name> <out-dir> <recording> [<recording> ...]
 
+--clean keeps only the plain hiss: every 50 ms piece with a whistle-like tone in it (one frequency far
+above the rest, which AI-made recordings have here and there and which sounds "alien") is left out.
 --flat takes the recording's own strokes out completely (its loudness rises and falls about
 9 times a second): only the paper's texture is left, and the hand alone sets the loudness.
 
@@ -82,6 +84,30 @@ def level(x, flat=False):
     return y / (np.abs(y).max() + 1e-9) * 0.89
 
 
+def clean(x):
+    """Only the plain hiss: 50 ms pieces without a whistle-like peak, in runs of 100 ms or more, rejoined."""
+    n, hop = 2048, int(SR * 0.05)
+    win, f = np.hanning(n), np.fft.rfftfreq(n, 1 / SR)
+    peak, noisy = [], []
+    for s in range(0, len(x) - n, hop):
+        m = np.abs(np.fft.rfft(x[s:s + n] * win)) + 1e-12
+        band = m[(f > 300) & (f < 12000)]
+        peak.append(band.max() / np.median(band))
+        noisy.append(np.exp(np.mean(np.log(m))) / np.mean(m))
+    peak, noisy = np.array(peak), np.array(noisy)
+    ok = (peak < np.median(peak) * 1.4) & (noisy > np.median(noisy) * 0.8)
+    runs, start = [], None
+    for i, v in enumerate(list(ok) + [False]):
+        if v and start is None:
+            start = i
+        elif not v and start is not None:
+            if i - start >= 2:
+                runs.append(x[start * hop:(i - 1) * hop + n])
+            start = None
+    print(f"clean: kept {ok.sum()} of {len(ok)} pieces in {len(runs)} runs")
+    return join(runs)
+
+
 def brightness(x):
     """Every 20 ms: 0 (soft, dark) to 99 (bright, a fast stroke)."""
     hop, n = int(SR * HOP), 1024
@@ -100,13 +126,15 @@ def brightness(x):
 
 def main():
     args = sys.argv[1:]
-    flat = "--flat" in args
-    args = [a for a in args if a != "--flat"]
+    flat, keep_clean = "--flat" in args, "--clean" in args
+    args = [a for a in args if a not in ("--flat", "--clean")]
     name, out_dir, files = args[0], args[1], args[2:]
     parts = []
     for f in files:
         parts += active_parts(highpass(decode(f)))
     x = level(join(parts), flat)
+    if keep_clean:
+        x = clean(x)
     if flat:  # it plays round and round: the end fades into the beginning, no click at the seam
         fade = int(SR * 0.05)
         ramp = np.linspace(0, 1, fade)
