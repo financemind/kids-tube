@@ -393,6 +393,13 @@ class ServerTest(unittest.TestCase):
         self.assertTrue(self.post("/api/toys/upload", {"kind": "pic", "id": "firetruck", "data": "data:image/jpeg;base64,AA"}, parent)[1]["toys"][0]["pic"])
         self.post("/api/toys/upload", {"kind": "voice", "id": "m1", "data": "data:audio/webm;base64,AA"}, parent)
         self.assertEqual(self.post("/api/toys/media", {"kind": "voice", "id": "m1"}, tv)[1]["data"], "data:audio/webm;base64,AA")
+        # a cut-out (the toy without its background) sits next to the photo
+        self.assertTrue(self.post("/api/toys/upload", {"kind": "cut", "id": "firetruck", "data": "data:image/webp;base64,CC"}, parent)[1]["toys"][0]["cut"])
+        self.assertEqual(self.post("/api/toys/media", {"kind": "cut", "id": "firetruck"}, tv)[1]["data"], "data:image/webp;base64,CC")
+        self.assertTrue(self.post("/api/toys/save", lists, parent)[1]["toys"][0]["cut"])  # saving the lists keeps it
+        d = self.post("/api/toys/upload", {"kind": "pic", "id": "firetruck", "data": "data:image/jpeg;base64,BB"}, parent)[1]
+        self.assertFalse(d["toys"][0]["cut"])  # a new photo drops the old cut-out
+        self.assertEqual(self.post("/api/toys/media", {"kind": "cut", "id": "firetruck"}, tv)[0], 404)
         _, d = self.post("/api/toys/save", {"toys": lists["toys"][1:], "missions": []}, parent)  # the fire truck and the mission go
         self.assertEqual(self.post("/api/toys/media", {"kind": "pic", "id": "firetruck"}, tv)[0], 404)
         self.assertEqual(self.post("/api/toys/save", {"toys": [{"id": "Bad Id!", "name": "x"}], "missions": []}, parent)[0], 400)

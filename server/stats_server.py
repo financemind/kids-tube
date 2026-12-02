@@ -626,6 +626,7 @@ def toys_clean(fid, body):
     media of removed items is deleted. None when the lists are not valid."""
     old = toys_read(fid)
     had = {("pic", t["id"]): t.get("pic") for t in old["toys"]} | {("voice", m["id"]): m.get("voice") for m in old["missions"]}
+    had |= {("cut", t["id"]): t.get("cut") for t in old["toys"]}  # the toy lifted off its photo's background (a png)
     toys, missions = body.get("toys"), body.get("missions")
     if not isinstance(toys, list) or not isinstance(missions, list) or len(toys) > MAX_TOYS or len(missions) > MAX_MISSIONS:
         return None
@@ -633,7 +634,8 @@ def toys_clean(fid, body):
     for t in toys:
         if not isinstance(t, dict) or not TOY_ID.match(str(t.get("id", ""))) or not str(t.get("name", "")).strip():
             return None
-        out["toys"].append({"id": t["id"], "name": str(t["name"]).strip()[:60], "pic": bool(had.get(("pic", t["id"])))})
+        out["toys"].append({"id": t["id"], "name": str(t["name"]).strip()[:60], "pic": bool(had.get(("pic", t["id"]))),
+                            "cut": bool(had.get(("cut", t["id"])))})
     ids = {t["id"] for t in out["toys"]}
     for m in missions:
         if not isinstance(m, dict) or not TOY_ID.match(str(m.get("id", ""))) or not str(m.get("text", "")).strip():
@@ -641,7 +643,7 @@ def toys_clean(fid, body):
         out["missions"].append({"id": m["id"], "text": str(m["text"]).strip()[:300],
                                 "toys": [x for x in (m.get("toys") or []) if x in ids][:4],
                                 "voice": bool(had.get(("voice", m["id"])))})
-    keep = {("pic", t["id"]) for t in out["toys"]} | {("voice", m["id"]) for m in out["missions"]}
+    keep = {(k, t["id"]) for t in out["toys"] for k in ("pic", "cut")} | {("voice", m["id"]) for m in out["missions"]}
     for kind, tid in had:
         if (kind, tid) not in keep:
             try:
@@ -1180,7 +1182,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, toys_read(fid))
         if path == "/api/toys/media":
             kind, tid = body.get("kind"), str(body.get("id", ""))
-            if kind not in ("pic", "voice") or not TOY_ID.match(tid):
+            if kind not in ("pic", "cut", "voice") or not TOY_ID.match(tid):
                 return self.reply(400, {"error": "bad request"})
             try:
                 with open(toys_media(fid, kind, tid)) as f:
@@ -1199,15 +1201,21 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/toys/upload":
                 kind, tid, data = body.get("kind"), str(body.get("id", "")), body.get("data")
                 d = toys_read(fid)
-                items = d["toys"] if kind == "pic" else d["missions"] if kind == "voice" else []
+                items = d["toys"] if kind in ("pic", "cut") else d["missions"] if kind == "voice" else []
                 item = next((x for x in items if x["id"] == tid), None)
-                want = "data:image/" if kind == "pic" else "data:audio/"
+                want = "data:audio/" if kind == "voice" else "data:image/"
                 if not item or not isinstance(data, str) or not data.startswith(want):
                     return self.reply(400, {"error": "bad request"})
                 os.makedirs(os.path.dirname(toys_media(fid, kind, tid)), exist_ok=True)
                 with open(toys_media(fid, kind, tid), "w") as f:
                     f.write(data)
                 item[kind] = True
+                if kind == "pic" and item.get("cut"):  # a new photo: the old cut-out no longer matches it
+                    item["cut"] = False
+                    try:
+                        os.remove(toys_media(fid, "cut", tid))
+                    except OSError:
+                        pass
                 write_json(fam_path(fid, "toys/toys.json"), d)
                 return self.reply(200, d)
             return self.reply(404, {"error": "not found"})

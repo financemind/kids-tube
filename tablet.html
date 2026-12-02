@@ -53,13 +53,15 @@ const FA = (n) => String(n).replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[d]);
 const PEN = '<svg viewBox="-10 -10 20 20"><path d="M-6 6L-5 2L4-7L7-4L-2 5Z" fill="#f6c90e" stroke="#2b2b3a" stroke-width="1.2" stroke-linejoin="round"/><path d="M-6 6L-5 2L-2 5Z" fill="#2b2b3a"/></svg>';
 const STAR = (x, y, r = 20, fill = "#6f9a6a") => `<path transform="translate(${x} ${y}) scale(${r / 10})" d="M0-10 2.9-3.1 10.4-3.1 4.3 1.6 6.6 9.1 0 4.7-6.6 9.1-4.3 1.6-10.4-3.1-2.9-3.1Z" fill="${fill}"/>`;
 // Noyan's own toys (photos from the family's toy cupboard, only on the family server) where the
-// pages have pictures; the drawn pictures in book/ when a toy is missing. A photo's light
-// background melts into the paper (multiply), so the toy looks printed on the page.
-const TOY = {}; // toy id -> photo (data URL)
+// pages have pictures; the drawn pictures in book/ when a toy is missing. A toy lifted off its
+// photo's background (a png "cut") sits straight on the paper, like a sticker in the book.
+const TOY = {}, CUT = {}; // toy id -> picture (data URL); CUT[id] when it is a cut-out
 let clipN = 0;
 const img = (name, x, y, w, h) => {
   if (!TOY[name]) return `<image href="book/${name}.png" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet"/>`;
-  // a toy: its photo as a little rounded picture card, the toy filling it (like a photo stuck in the book)
+  if (CUT[name]) return `<image href="${TOY[name]}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet"/>`;
+  // only a photo (no cut-out yet):
+  // its photo as a little rounded picture card, the toy filling it (like a photo stuck in the book)
   const s = Math.min(w, h) * 1.08, cx = x + w / 2 - s / 2, cy = y + h / 2 - s / 2, id = "tc" + (++clipN);
   return `<clipPath id="${id}"><rect x="${cx}" y="${cy}" width="${s}" height="${s}" rx="${s * 0.16}"/></clipPath>
     <rect x="${cx - 4}" y="${cy - 4}" width="${s + 8}" height="${s + 8}" rx="${s * 0.18}" fill="#faf5e8" stroke="#d8ccb2" stroke-width="2"/>
@@ -71,7 +73,10 @@ async function loadToys() {
   const r = await NT.call("/toys", {});
   const want = ["firetruck", "bus", "policecar", "redcar", "jeep", "racecar", "motorbike", "whitesuv", "monstertruck", "toolstruck", "chase", "skye", "robot", "houseblocks"];
   const have = r.ok && r.body && Array.isArray(r.body.toys) ? r.body.toys.filter((t) => t.pic && want.includes(t.id)) : [];
-  await Promise.all(have.map(async (t) => { const m = await NT.call("/toys/media", { kind: "pic", id: t.id }); if (m.ok && m.body && m.body.data) TOY[t.id] = m.body.data; }));
+  await Promise.all(have.map(async (t) => {
+    const kind = t.cut ? "cut" : "pic", m = await NT.call("/toys/media", { kind, id: t.id });
+    if (m.ok && m.body && m.body.data) { TOY[t.id] = m.body.data; CUT[t.id] = kind === "cut"; }
+  }));
 }
 document.querySelector(".band .pen").innerHTML = PEN;
 
