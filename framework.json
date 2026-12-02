@@ -1,0 +1,270 @@
+{
+  "note": "Noyan's learning framework as data (see notes/answers/2026-12-03-noyan-framework.md). Domains and steps are the family's proposal, not from a source.",
+  "domains": [
+    {
+      "key": "art",
+      "title": "هنر",
+      "steps": [
+        "خط‌خطی آزاد",
+        "رنگ کردن داخل خط",
+        "رنگ درست هر تکه",
+        "نقاشی آدم با چند تکه"
+      ]
+    },
+    {
+      "key": "math",
+      "title": "منطق و ریاضی",
+      "steps": [
+        "شمردن تا ۳",
+        "شمردن تا ۵",
+        "عدد و تعداد تا ۵",
+        "الگوی یکی‌درمیان"
+      ]
+    },
+    {
+      "key": "persian",
+      "title": "زبان فارسی",
+      "steps": [
+        "اسم چیزها در فیلم",
+        "جواب به «چی شد؟»",
+        "تعریف قصه با دو اتفاق",
+        "ساختن قصهٔ خودش"
+      ]
+    },
+    {
+      "key": "english",
+      "title": "انگلیسی",
+      "steps": [
+        "آهنگ و شنیدن",
+        "کلمه‌های تکی (رنگ، حیوان)",
+        "جمله‌های کوتاه آشنا",
+        "جواب کوتاه به سؤال ساده"
+      ]
+    },
+    {
+      "key": "hand",
+      "title": "دست و مداد",
+      "steps": [
+        "خط صاف",
+        "خط موج‌دار",
+        "زیگزاگ",
+        "ماز آسان، بعد شکل"
+      ]
+    },
+    {
+      "key": "move",
+      "title": "حرکت بدن",
+      "steps": [
+        "تقلید یک حرکت",
+        "ایست و حرکت",
+        "دو حرکت پشت هم",
+        "حرکت با ریتم"
+      ]
+    },
+    {
+      "key": "music",
+      "title": "موسیقی",
+      "steps": [
+        "گوش دادن و دست زدن",
+        "آهسته و تند",
+        "بلند و آرام",
+        "تکرار یک ریتم کوتاه"
+      ]
+    },
+    {
+      "key": "feelings",
+      "title": "احساس‌ها و دوستی",
+      "steps": [
+        "اسم شادی و غم",
+        "اسم ترس و عصبانیت",
+        "«او چه حسی دارد؟»",
+        "نوبت و کمک در بازی"
+      ]
+    },
+    {
+      "key": "world",
+      "title": "شناخت دنیا",
+      "steps": [
+        "اسم حیوان و ماشین",
+        "دسته کردن (حیوان، ماشین)",
+        "«کجا زندگی می‌کند؟»",
+        "«چرا؟» ساده"
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "key": "video",
+      "title": "فیلم"
+    },
+    {
+      "key": "tv",
+      "title": "بازی تلویزیون"
+    },
+    {
+      "key": "phone",
+      "title": "بازی گوشی"
+    },
+    {
+      "key": "tablet",
+      "title": "کتاب تبلت"
+    },
+    {
+      "key": "hands",
+      "title": "کار با دست"
+    }
+  ],
+  "topicDomain": {
+    "art": "art",
+    "numbers": "math",
+    "abc": "english",
+    "music": "music",
+    "feelings": "feelings",
+    "family": "feelings",
+    "dino": "world",
+    "space": "world",
+    "ocean": "world",
+    "farm": "world",
+    "wild": "world",
+    "bugs": "world",
+    "pets": "world",
+    "trucks": "world",
+    "travel": "world",
+    "weather": "world",
+    "food": "world",
+    "body": "world",
+    "outdoor": "world",
+    "party": "world",
+    "bedtime": "world"
+  },
+  "items": [
+    {
+      "tool": "tablet",
+      "name": "خط صاف",
+      "domain": "hand",
+      "step": 1
+    },
+    {
+      "tool": "tablet",
+      "name": "خط موج‌دار",
+      "domain": "hand",
+      "step": 2
+    },
+    {
+      "tool": "tablet",
+      "name": "خط زیگزاگ",
+      "domain": "hand",
+      "step": 3
+    },
+    {
+      "tool": "tablet",
+      "name": "ماز آسان",
+      "domain": "hand",
+      "step": 4
+    },
+    {
+      "tool": "tablet",
+      "name": "مسیر ماشین و هواپیما",
+      "domain": "hand",
+      "step": 2
+    },
+    {
+      "tool": "tablet",
+      "name": "وصل کردن نقطه‌ها",
+      "domain": "math",
+      "step": 2
+    },
+    {
+      "tool": "tablet",
+      "name": "رنگ‌آمیزی اسباب‌بازی",
+      "domain": "art",
+      "step": 2
+    },
+    {
+      "tool": "hands",
+      "name": "با خمیر مار بساز",
+      "domain": "art",
+      "step": 1
+    },
+    {
+      "tool": "tv",
+      "name": "کلاس عدد",
+      "domain": "math",
+      "step": 2
+    },
+    {
+      "tool": "tv",
+      "name": "قصه‌های شب",
+      "domain": "persian",
+      "step": 1
+    },
+    {
+      "tool": "tv",
+      "name": "سؤال تصویری بعد از فیلم",
+      "domain": "persian",
+      "step": 2
+    },
+    {
+      "tool": "tv",
+      "name": "بازی دایناسور",
+      "domain": "world",
+      "step": 1
+    },
+    {
+      "tool": "tv",
+      "name": "بازی شکار",
+      "domain": "world",
+      "step": 1
+    },
+    {
+      "tool": "phone",
+      "name": "جاده را بکش",
+      "domain": "hand",
+      "step": 2
+    },
+    {
+      "tool": "phone",
+      "name": "مثل من حرکت کن",
+      "domain": "move",
+      "step": 1
+    },
+    {
+      "tool": "phone",
+      "name": "مسیر موسیقی",
+      "domain": "music",
+      "step": 2
+    },
+    {
+      "tool": "tablet",
+      "name": "بشمار و وصل کن",
+      "domain": "math",
+      "step": 3
+    },
+    {
+      "tool": "hands",
+      "name": "پنج توپ خمیری",
+      "domain": "math",
+      "step": 2
+    }
+  ],
+  "lessons": [
+    {
+      "key": "firetruck-count5",
+      "toy": "firetruck",
+      "domain": "math",
+      "step": 2,
+      "title": "ماشین آتش‌نشانی: شمردن تا ۵",
+      "watch": {
+        "video": "jIrHofXd9SM",
+        "show": "bing",
+        "why": "calm 5, real 5, about 7 minutes"
+      },
+      "talk": "ماشین آتش‌نشانی چند چرخ دارد؟",
+      "play": [
+        "بشمار و وصل کن (عدد ۱ تا ۵ به گروه ماشین‌ها)",
+        "رنگ‌آمیزی ماشین آتش‌نشانی"
+      ],
+      "make": "با خمیر قرمز پنج توپ بساز و بشمار"
+    }
+  ]
+}

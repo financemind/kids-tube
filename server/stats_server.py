@@ -1230,7 +1230,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, toys_read(fid))
         if path == "/api/toys/media":
             kind, tid = body.get("kind"), str(body.get("id", ""))
-            if kind not in ("pic", "cut", "voice") or not TOY_ID.match(tid):
+            if kind not in ("pic", "cut", "voice", "coloring") or not TOY_ID.match(tid):  # coloring: the toy's line drawing for the tablet (JSON), made by tools/coloring/lineart.py
                 return self.reply(400, {"error": "bad request"})
             try:
                 with open(toys_media(fid, kind, tid)) as f:
