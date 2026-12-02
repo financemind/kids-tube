@@ -1088,6 +1088,7 @@ function askForPress(v, c) {
 function openVideo(v, c) {
   quietApp();
   if (!hadPress()) return askForPress(v, c);
+  delete retried[v.id]; // a fresh start: its hiccups count again from zero
   playingTitle = v.title || "";
   setTimeout(liveNow, 1500);
   playingCat = c; playingId = v.id; locked = false; sessionSecs = 0; extraAtStart = plan().extra || 0;
@@ -1200,6 +1201,7 @@ function onTick() {
   const d = player.getDuration(), t = player.getCurrentTime();
   if (playingCat) {
     addSecond(playingCat.key, playingId); sessionSecs++;
+    if (showRun.key !== playingCat.key) showRun = { key: playingCat.key, secs: 0 }; showRun.secs++; // how long this show has played in a row
     savePos(playingId, t);
     // The turn's time ran out: the video still plays to its end; finish() then says the time is up.
     // Only a parent's "end now" (from the panel) stops it at once.
@@ -1296,7 +1298,7 @@ function channelCard(ch) {
 function startChannel(ch) {
   const now = fitting(channelNow(ch.key))[0];
   if (!now) { tuneOver(); return; }
-  playingChannel = ch.key;
+  playingChannel = ch.key; showRun = { key: null, secs: 0 };
   // The channel's sign, like a TV switching on, then its program starts.
   const id = document.createElement("div");
   id.className = "chident"; id.style.setProperty("--ch", ch.color); id.style.setProperty("--chd", ch.dark);
@@ -1310,10 +1312,22 @@ function tuneOver() { try { const a = audioCtx(); if (a) [392, 330].forEach((f, 
 
 /* The next video: on a channel, the next one of its program; otherwise the next
    in today's list after the one playing (wrapping round), skipping shows that
-   reached their limit. */
-let autoNext = null;
+   reached their limit. A show that has played only a little (short clips of 2 or 3
+   minutes) goes on with another of its episodes until it has had about 10 minutes
+   in a row (daily.showRunSec); after that, the channel moves on to another show. */
+let autoNext = null, showRun = { key: null, secs: 0 };
+function sameShowNext() { // another episode of the show playing now, when it has not had its 10 minutes yet
+  const key = playingCat && playingCat.key, c = key && showOf(key);
+  if (!c || !allowed(c) || showRun.key !== key || showRun.secs >= (cfg().showRunSec ?? 600)) return null;
+  const maxLimited = cfg().limitedMaxSec || 900, rnd = seeded(dayKey() + "|more|" + key);
+  const more = (c.videos || []).filter((v) => v.id !== playingId && !seenToday(v.id) && !isBroken(v.id) && (!c.limit || (v.sec && v.sec <= maxLimited)))
+    .map((v) => ({ v: { ...v, show: key }, r: rnd() })).sort((a, b) => a.r - b.r).map((x) => x.v);
+  const v = fitting(more)[0];
+  return v ? { v, c } : null;
+}
 function nextVideo() {
   if (playingChannel) {
+    const same = sameShowNext(); if (same) return same;
     const left = fitting(channelNow(playingChannel).filter((x) => x.id !== playingId)); // one that ends near the turn's end
     const other = left.filter((x) => x.show !== (playingCat && playingCat.key)); // a different show when it can
     const from = other.length ? other : left, v = from[Math.floor(Math.random() * from.length)];
@@ -1431,12 +1445,13 @@ function timeUpSound() {
 }
 
 let errRun = 0; // videos in a row that would not play
-const retried = {}; // video id -> already tried again once after error 5
+const retried = {}; // video id -> times tried again after error 5 since it last opened
+const RETRY_5 = 4; // error 5 is a hiccup of the TV's old player (it hits every show there): try the same video up to 4 times
 function onErr(e) {
   const code = e && e.data;
   logAction("error", { code });
-  if (code === 5 && !retried[playingId] && player) { // a hiccup of the player: try the same video once more
-    retried[playingId] = true;
+  if (code === 5 && (retried[playingId] || 0) < RETRY_5 && player) { // a hiccup of the player: the same video again, from where it was
+    retried[playingId] = (retried[playingId] || 0) + 1;
     const id = playingId, at = resumeAt(id);
     setTimeout(() => { if (playingId === id && !$("stage").hidden) player.loadVideoById({ videoId: id, startSeconds: at }); }, 1500);
     return;
