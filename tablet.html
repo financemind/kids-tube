@@ -13,22 +13,23 @@
    animations. The only thing that happens is that a finger leaves a pencil line
    where it touches, and the line stays (there is no eraser), as on paper.
    Pages: straight lines from the star to the dot, numbered dots to join (as many
-   dots as the TV number class step), and roads for the planes. Pages turn like paper with turn.js (a curl from the corner): lift the
-   bottom-left corner for the next page (bottom-right goes back), with a paper sound;
+   dots as the TV number class step), and roads for the planes. Pages turn like paper with StPageFlip (a real curl): pull the left page's edge
+   over to the right for the next page (the right edge goes back), with a paper sound;
    the pencil also sounds like a pencil, louder when faster. */
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 html, body { margin: 0; height: 100%; overflow: hidden; touch-action: none; overscroll-behavior: none; }
 body { background: #ddd5c2; font-family: system-ui, sans-serif; color: #2b2b3a; }
 /* The book lies on a desk: the page is narrower than the screen, so a page being turned has room
    to lift and swing out at the sides instead of being cut off (a page turned in mid-air). */
-#page { position: fixed; inset: max(2vmin, env(safe-area-inset-top)) 2vmin max(2vmin, env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; overflow: visible; }
+#book { flex: 1; min-height: 0; width: 100%; position: relative; display: flex; align-items: center; justify-content: center; padding: 1vmin 0 1.5vmin; }
+#flip { width: 100%; height: 100%; }
+#flip.slide { animation: slidein .38s ease-out; }
+@keyframes slidein { from { transform: translateX(-12%); opacity: .4; } to { transform: none; opacity: 1; } }
+#page { position: fixed; inset: max(2vmin, env(safe-area-inset-top)) 2vmin max(2vmin, env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: stretch; overflow: hidden; }
 .band { align-self: stretch; justify-content: flex-start; border-radius: 0 0 3vmin 3vmin; max-width: max-content; margin-inline-start: auto; display: flex; align-items: center; gap: 1.6vmin; background: #dcd8e2; border-radius: 0 0 0 3vmin; padding: 1.2vmin 3vmin 1.2vmin 2.4vmin; }
 .band .pen { width: 5.4vmin; height: 5.4vmin; border-radius: 1.4vmin; background: #f4eedf; display: grid; place-items: center; }
 .band .pen svg { width: 70%; }
 .band b { font-size: 3vmin; color: #5b576c; font-weight: 600; }
-#book { flex: none; margin: auto; position: relative; }
-#book::before, #book::after { content: ""; position: absolute; inset: 0; border-radius: .6vmin; background: #e6decb; box-shadow: 0 .4vmin 1.6vmin rgba(60, 45, 20, .22); }
-#book::before { transform: translate(-.5vmin, .5vmin); } #book::after { transform: translate(-1vmin, 1vmin); z-index: -1; } /* the other pages under this one: a little stack */
 .leaf { background: #f4eedf; overflow: hidden; border-radius: .6vmin; box-shadow: 0 .3vmin 1vmin rgba(60, 45, 20, .18); }
 .leaf > svg, .leaf > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 /* soft like paper: no pure white or strong colours, a warm tint, and a faint paper grain */
@@ -41,12 +42,8 @@ body { background: #ddd5c2; font-family: system-ui, sans-serif; color: #2b2b3a; 
 </style>
 </head>
 <body>
-<div id="page"><div class="band"><span class="pen"></span><b id="title">کتاب کار نویان</b></div><div id="book"></div></div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
-<script>/* turn.js picks touch or mouse once, by whether the browser knows touches at all; desktop browsers do even without a touch screen. With no touch screen, hide that from it so the mouse can curl the pages. */
-if (!navigator.maxTouchPoints && "Touch" in window) { window.__Touch = window.Touch; try { delete window.Touch; } catch (e) {} }</script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/turn.js/3/turn.min.js"></script>
-<script>if (window.__Touch && !("Touch" in window)) window.Touch = window.__Touch;</script>
+<div id="page"><div class="band"><span class="pen"></span><b id="title">کتاب کار نویان</b></div><div id="book"><div id="flip"></div></div></div>
+<script src="https://cdn.jsdelivr.net/npm/page-flip@2.0.7/dist/js/page-flip.browser.js"></script>
 <script src="auth.js"></script>
 <script>
 (function () {
@@ -55,7 +52,27 @@ const book = document.getElementById("book");
 const FA = (n) => String(n).replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[d]);
 const PEN = '<svg viewBox="-10 -10 20 20"><path d="M-6 6L-5 2L4-7L7-4L-2 5Z" fill="#f6c90e" stroke="#2b2b3a" stroke-width="1.2" stroke-linejoin="round"/><path d="M-6 6L-5 2L-2 5Z" fill="#2b2b3a"/></svg>';
 const STAR = (x, y, r = 20, fill = "#6f9a6a") => `<path transform="translate(${x} ${y}) scale(${r / 10})" d="M0-10 2.9-3.1 10.4-3.1 4.3 1.6 6.6 9.1 0 4.7-6.6 9.1-4.3 1.6-10.4-3.1-2.9-3.1Z" fill="${fill}"/>`;
-const img = (name, x, y, w, h) => `<image href="book/${name}.png" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet"/>`;
+// Noyan's own toys (photos from the family's toy cupboard, only on the family server) where the
+// pages have pictures; the drawn pictures in book/ when a toy is missing. A photo's light
+// background melts into the paper (multiply), so the toy looks printed on the page.
+const TOY = {}; // toy id -> photo (data URL)
+let clipN = 0;
+const img = (name, x, y, w, h) => {
+  if (!TOY[name]) return `<image href="book/${name}.png" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet"/>`;
+  // a toy: its photo as a little rounded picture card, the toy filling it (like a photo stuck in the book)
+  const s = Math.min(w, h) * 1.08, cx = x + w / 2 - s / 2, cy = y + h / 2 - s / 2, id = "tc" + (++clipN);
+  return `<clipPath id="${id}"><rect x="${cx}" y="${cy}" width="${s}" height="${s}" rx="${s * 0.16}"/></clipPath>
+    <rect x="${cx - 4}" y="${cy - 4}" width="${s + 8}" height="${s + 8}" rx="${s * 0.18}" fill="#faf5e8" stroke="#d8ccb2" stroke-width="2"/>
+    <image href="${TOY[name]}" x="${cx - s * 0.12}" y="${cy - s * 0.12}" width="${s * 1.24}" height="${s * 1.24}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id})"/>`;
+};
+const toyOr = (ids, fallback) => { const have = ids.filter((t) => TOY[t]); return have.length >= fallback.length ? have.slice(0, fallback.length) : fallback; };
+async function loadToys() {
+  if (!NT.base || !NT.token()) return;
+  const r = await NT.call("/toys", {});
+  const want = ["firetruck", "bus", "policecar", "redcar", "jeep", "racecar", "motorbike", "whitesuv", "monstertruck", "toolstruck", "chase", "skye", "robot", "houseblocks"];
+  const have = r.ok && r.body && Array.isArray(r.body.toys) ? r.body.toys.filter((t) => t.pic && want.includes(t.id)) : [];
+  await Promise.all(have.map(async (t) => { const m = await NT.call("/toys/media", { kind: "pic", id: t.id }); if (m.ok && m.body && m.body.data) TOY[t.id] = m.body.data; }));
+}
 document.querySelector(".band .pen").innerHTML = PEN;
 
 // ---- the pages (only drawings), upright like the paper book: 640 x 900 ----
@@ -64,7 +81,7 @@ function coverPage() {
   return { title: "کتاب کار نویان", svg: `<rect x="40" y="40" width="560" height="820" rx="26" fill="#efe2b8"/>
     <text x="320" y="200" font-size="58" font-weight="800" text-anchor="middle" fill="#4a463e">کتاب کار</text>
     <text x="320" y="270" font-size="44" font-weight="700" text-anchor="middle" fill="#6f9a6a">نویان</text>
-    ${img("bear", 110, 360, 170, 170)}${img("bunny", 360, 360, 170, 170)}${img("car", 150, 580, 340, 170)}` };
+    ${TOY.chase ? img("chase", 90, 340, 220, 220) : img("bear", 110, 360, 170, 170)}${TOY.skye ? img("skye", 330, 340, 220, 220) : img("bunny", 360, 360, 170, 170)}${img(TOY.firetruck ? "firetruck" : "car", 150, 570, 340, 230)}` };
 }
 function linesPage(cars, animals) {
   const X0 = 70, X1 = 430;
@@ -103,13 +120,15 @@ function dotsPage(n) {
   });
   return { title: "نقطه‌ها را به ترتیب وصل کن: ۱، ۲، ۳…", svg: h };
 }
-function pathPage(roads) {
-  let h = `<rect x="20" y="20" width="600" height="860" rx="26" fill="#d6e0df"/>${img("sun", 500, 30, 100, 100)}`;
-  roads.forEach(([d, sx, sy, ex, ey]) => {
+// Roads: the planes fly to the clouds, or (with cars) Noyan's cars drive home.
+function pathPage(roads, cars) {
+  let h = `<rect x="20" y="20" width="600" height="860" rx="26" fill="${cars ? "#e2e6cf" : "#d6e0df"}"/>${img("sun", 500, 30, 100, 100)}`;
+  roads.forEach(([d, sx, sy, ex, ey], i) => {
     h += `<path d="${d}" stroke="#ddd6c6" stroke-width="70" fill="none" stroke-linecap="round"/><path d="${d}" stroke="#faf5e8" stroke-width="58" fill="none" stroke-linecap="round"/>
-      <path d="${d}" stroke="#bcb3a0" stroke-width="5" stroke-dasharray="14 11" fill="none"/>${img("plane", sx - 80, sy - 40, 110, 60)}${img("cloud", ex - 30, ey - 50, 100, 70)}`;
+      <path d="${d}" stroke="#bcb3a0" stroke-width="5" stroke-dasharray="14 11" fill="none"/>`
+      + (cars ? `${img(cars[i % cars.length], sx - 95, sy - 55, 120, 100)}${img("house", ex - 40, ey - 70, 110, 110)}` : `${img("plane", sx - 80, sy - 40, 110, 60)}${img("cloud", ex - 30, ey - 50, 100, 70)}`);
   });
-  return { title: "مسیر هواپیما را تا ابر دنبال کن", svg: h };
+  return { title: cars ? "ماشین‌ها را تا خانه برسان" : "مسیر هواپیما را تا ابر دنبال کن", svg: h };
 }
 const ROADS_A = [["M110 200 C 230 110, 380 290, 520 190", 110, 200, 520, 190], ["M110 390 C 200 480, 300 300, 400 390 S 500 470, 520 380", 110, 390, 520, 380],
   ["M110 580 C 220 500, 300 660, 410 580 S 500 510, 520 590", 110, 580, 520, 590], ["M110 770 Q 210 690 315 770 T 520 770", 110, 770, 520, 770]];
@@ -120,11 +139,11 @@ let step = 1;
 function pages() {
   const dotsN = step <= 2 ? [3, 4, 5] : step <= 4 ? [4, 5, 6] : [5, 8, 10];
   return [
-    linesPage(["car", "bus", "fire", "redcar", "car2"], ["bunny", "cat", "kitty", "pig", "bear"]),
+    linesPage(toyOr(["firetruck", "bus", "policecar", "redcar", "jeep"], ["car", "bus", "fire", "redcar", "car2"]), toyOr(["chase", "skye", "robot", "toolstruck"], ["bunny", "cat", "kitty", "pig"])),
     dotsPage(dotsN[0]),
-    pathPage(ROADS_B),
+    pathPage(ROADS_B, toyOr(["racecar", "jeep", "policecar", "monstertruck"], ["car", "redcar", "car2", "bus"])),
     dotsPage(dotsN[1]),
-    linesPage(["redcar", "car2", "bus", "car", "fire"], ["bear", "pig", "bunny", "kitty", "cat"]),
+    linesPage(toyOr(["racecar", "motorbike", "whitesuv", "monstertruck", "toolstruck"], ["redcar", "car2", "bus", "car", "fire"]), toyOr(["skye", "robot", "chase", "jeep"], ["bear", "pig", "bunny", "kitty"])),
     pathPage(ROADS_A),
     dotsPage(dotsN[2]),
   ];
@@ -138,8 +157,9 @@ let list = [], at = 0, N = 0; // N: pages in the book (the worksheets and a cove
 const LEAD = [74, 70, 64]; // graphite colour, warm and not black
 
 const setTitle = () => { document.getElementById("title").textContent = (list[at] || coverPage()).title; };
-// turn.js numbers pages 1..N from left to right; a Persian book goes the other way, so our page i is its page N-1-i, and its last page is the cover.
-const ourIndex = (k) => (k >= N ? -1 : N - 1 - k);
+// The book library numbers pages from left to right; a Persian book goes the other way, so our page i is its page N-1-i, and its first page is the cover.
+let rtl = true; // a wide screen shows an open Persian book (pages in reverse, the left page turns over to the right); an upright one shows one page turned from the right edge
+const ourIndex = (d) => (rtl ? (d <= 0 ? -1 : N - 1 - d) : (d >= N - 1 ? -1 : d)); // StPageFlip page d -> our page (-1: the cover)
 function rng(seed) { let s = seed >>> 0 || 1; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
 function makeLeaf(k) {
   const i = ourIndex(k), p = i < 0 ? coverPage() : list[i], leaf = document.createElement("div");
@@ -218,32 +238,46 @@ function rustle() { // a page turning: a soft paper swish
   src.connect(f); f.connect(g); g.connect(ac.destination); src.start();
 }
 
-// ---- touching the page: draw, except at the corners, where turn.js lifts the page ----
-// turn.js (3rd release, www.turnjs.com, personal non-commercial use) curls the page from a
-// corner like real paper. Pages are given to it in reverse order and it opens on the last
-// one, so lifting the LEFT corner turns to our next page, as in a Persian book.
-const CORNER = 150; // px from a corner where a finger lifts the page instead of drawing
-const EDGE = 0.1; // and a swipe that starts in the outer 10% at either side also turns the page (any finger, or a mouse)
+// ---- the book: StPageFlip (MIT, github.com/Nodlik/StPageFlip) curls the pages like paper ----
+// It fills the screen keeping the page shape: two pages side by side when the screen lies wide,
+// one page when it stands up. Pages are given in reverse (the cover first), and the book opens on
+// the last one, so pulling the LEFT page over to the right turns to our next page, as in a Persian book.
+// A finger or pencil draws; only a drag that starts at the left or right edge of the book turns a page.
+const EDGE = 0.12; // the outer 12% of the book at each side is for turning pages
 const touches = {}; // pointerId -> the line being drawn
-let flip = null;
-const leafAt = (x, y) => { const el = document.elementFromPoint(x, y); return el && el.closest(".leaf"); };
-function inCorner(e) {
-  const r = book.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
-  return (x < CORNER || x > r.width - CORNER) && (y < CORNER || y > r.height - CORNER);
+let pf = null, idx = 0; // StPageFlip and the page it shows (its numbering: 0 = cover … N-1 = our first page)
+let flipEl = document.getElementById("flip");
+function openPages() { // StPageFlip's page numbers now open
+  if (!pf) return [];
+  if (pf.getOrientation() === "portrait") return [idx];
+  const left = idx - (idx % 2);
+  return [left, left + 1];
 }
-let swipe = null; // a swipe from the side edge: { id, x, dir }
+// Where the open pages are on screen (the book keeps the page shape, so it can be narrower than its box).
+function pagesRect() {
+  let l = Infinity, r = -Infinity;
+  for (const d of openPages()) { const el = flipEl.querySelector(`.leaf[data-page="${d}"]`); if (!el) continue; const b = el.getBoundingClientRect(); if (b.width) { l = Math.min(l, b.left); r = Math.max(r, b.right); } }
+  if (l === Infinity) { const b = flipEl.getBoundingClientRect(); l = b.left; r = b.right; }
+  return { left: l, width: r - l };
+}
+function inEdge(x) { const r = pagesRect(), f = (x - r.left) / r.width; return f < EDGE || f > 1 - EDGE; }
+// Drawing must not also start a page turn: outside the edges, StPageFlip never sees the touch or the mouse.
+const inLeftEdge = (x) => { const r = pagesRect(); return (x - r.left) / r.width < EDGE; };
+let back = null; // one-page book: a swipe from the left edge goes back a page
+for (const type of ["mousedown", "touchstart"]) {
+  book.addEventListener(type, (e) => {
+    const p = e.touches ? e.touches[0] : e;
+    if (p && !rtl && inLeftEdge(p.clientX)) { e.stopPropagation(); if (e.cancelable && type === "touchstart") e.preventDefault(); return; }
+    if (p && !inEdge(p.clientX)) { e.stopPropagation(); if (e.cancelable && type === "touchstart") e.preventDefault(); } // and iPad Safari does not take the pencil for scrolling or handwriting
+  }, { capture: true, passive: false });
+}
+book.addEventListener("touchmove", (e) => { if (Object.keys(touches).length) e.preventDefault(); }, { capture: true, passive: false });
+const leafAt = (x, y) => { const el = document.elementFromPoint(x, y); return el && el.closest(".leaf"); };
 book.addEventListener("pointerdown", (e) => {
-  if (flip && flip.turn("animating")) return;
-  const r = book.getBoundingClientRect(), fx = (e.clientX - r.left) / r.width;
-  if (fx < EDGE || fx > 1 - EDGE) { // the side edges turn pages (left: next, as in a Persian book; right: back)
-    if (inCorner(e) && (e.pointerType !== "mouse" || !$.isTouch)) return; // on a corner turn.js curls the page itself (a finger or the Apple Pencil, or the mouse on a computer)
-    swipe = { id: e.pointerId, x: e.clientX, dir: fx < EDGE ? 1 : -1 };
-    e.preventDefault(); try { book.setPointerCapture(e.pointerId); } catch (err) {}
-    return;
-  }
-  if (inCorner(e)) return; // turn.js has this touch
-  const leaf = leafAt(e.clientX, e.clientY); if (!leaf || !flip.turn("view").includes(+leaf.dataset.page)) return; // only the open pages
-  sized(leaf); // turn.js takes far pages out of the page; a page put back may still have an empty canvas
+  if (!rtl && inLeftEdge(e.clientX)) { back = { id: e.pointerId, x: e.clientX }; e.preventDefault(); try { book.setPointerCapture(e.pointerId); } catch (err) {} return; }
+  if (inEdge(e.clientX) || (pf && pf.getState && pf.getState() !== "read")) return;
+  const leaf = leafAt(e.clientX, e.clientY); if (!leaf || !openPages().includes(+leaf.dataset.page)) return; // only the open pages
+  sized(leaf);
   e.preventDefault(); try { book.setPointerCapture(e.pointerId); } catch (err) {}
   pencilSound();
   const m = mapper(leaf), [x, y] = m.from(e.clientX, e.clientY), page = +leaf.dataset.page;
@@ -253,13 +287,10 @@ book.addEventListener("pointerdown", (e) => {
   segment(t.ctx, m, st.pts[0], st.pts[0], t.rand);
 });
 book.addEventListener("pointermove", (e) => {
-  if (swipe && swipe.id === e.pointerId) {
-    const dx = (e.clientX - swipe.x) * swipe.dir; // the left edge pulled right, or the right edge pulled left
-    if (dx > 40 && flip && !flip.turn("animating")) {
-      const view = flip.turn("view").filter(Boolean);
-      if (swipe.dir === 1 && Math.min(...view) > 1) flip.turn("previous"); // reversed order: "previous" is our next page
-      if (swipe.dir === -1 && Math.max(...view) < N) flip.turn("next");
-      swipe = null;
+  if (back && back.id === e.pointerId) {
+    if (e.clientX - back.x > 40 && idx > 0) { // pulled to the right: the page before slides back in
+      back = null; rustle(); flipEl.classList.add("slide"); pf.turnToPage(idx - 1); idx = pf.getCurrentPageIndex(); afterTurn();
+      setTimeout(() => flipEl.classList.remove("slide"), 400);
     }
     return;
   }
@@ -275,49 +306,54 @@ book.addEventListener("pointermove", (e) => {
     scratch(speed);
   }
 });
-const lift = (e) => { if (swipe && swipe.id === e.pointerId) swipe = null; if (!touches[e.pointerId]) return; delete touches[e.pointerId]; if (!Object.keys(touches).length) hush(); };
+const lift = (e) => { if (back && back.id === e.pointerId) back = null; if (!touches[e.pointerId]) return; delete touches[e.pointerId]; if (!Object.keys(touches).length) hush(); };
 book.addEventListener("pointerup", lift); book.addEventListener("pointercancel", lift);
-// A finger or pencil that starts drawing must not also start a page curl. Stopping the touch's default
-// also keeps iPad Safari from taking the Apple Pencil for scrolling or handwriting (Scribble), which
-// cancels its pointer events: without this the pencil drew nothing.
-book.addEventListener("touchstart", (e) => { const t = e.touches[0]; if (t && !inCorner(t)) { e.stopPropagation(); e.preventDefault(); } }, { capture: true, passive: false });
-book.addEventListener("touchmove", (e) => { if (Object.keys(touches).length || swipe) e.preventDefault(); }, { capture: true, passive: false });
 
 function sized(leaf) {
   const c = leaf.querySelector("canvas"), r = c.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
   if (r.width && c.width !== Math.round(r.width * dpr)) redraw(leaf);
 }
-// An open book of two upright pages when the screen lies wide (like turnjs.com), one page when it stands up.
-function bookSize() {
-  const area = document.getElementById("page"), band = area.querySelector(".band");
-  const W = area.clientWidth, H = area.clientHeight - band.offsetHeight - 44, wide = W > H * 1.05;
-  const pw = Math.floor(Math.min(W * (wide ? 0.47 : 0.9), H * VW / VH));
-  return [wide ? pw * 2 : pw, Math.floor(pw * VH / VW), wide ? "double" : "single"];
+function afterTurn() {
+  const open = openPages().filter((d) => d < N);
+  at = ourIndex(Math.max(...open)); setTitle(); // the title of the page read first: the right one
+  flipEl.querySelectorAll(".leaf").forEach(sized);
 }
-function startBook() {
-  N = list.length + 1; // the worksheets and a cover (turn.js's last page)
-  for (let k = 1; k <= N; k++) book.appendChild(makeLeaf(k));
-  const [w, h, display] = bookSize(); book.style.width = w + "px"; book.style.height = h + "px";
-  flip = $(book).turn({ display, width: w, height: h, page: N - 1, gradients: true, acceleration: true, duration: 800 });
-  flip.bind("turning", () => { pencilSound(); rustle(); hush(); });
-  flip.bind("turned", () => { // the title of the page read first: the right one in an open book
-    const view = flip.turn("view").filter(Boolean); at = ourIndex(Math.max(...view)); setTitle();
-    book.querySelectorAll(".leaf").forEach(sized);
+const isWide = () => innerWidth > innerHeight * 1.1;
+let wideNow = null;
+function startBook(startAt) {
+  N = list.length + 1; // the cover and the worksheets
+  if (pf) { try { pf.destroy(); } catch (e) {} pf = null; }
+  const host = document.getElementById("book"); host.innerHTML = '<div id="flip"></div>'; // StPageFlip removes its element on destroy
+  flipEl = document.getElementById("flip");
+  wideNow = isWide(); rtl = wideNow; // before the pages are made: it sets their order
+  for (let d = 0; d < N; d++) flipEl.appendChild(makeLeaf(d));
+  // One page when the screen stands up, two when it lies wide: StPageFlip shows one page when the
+  // book is narrower than two of its smallest pages, so the smallest page is set from the screen.
+  const minW = Math.round(Math.min(innerWidth, innerHeight) * 0.56);
+  pf = new St.PageFlip(flipEl, {
+    width: VW, height: VH, size: "stretch", minWidth: minW, maxWidth: 3000, minHeight: Math.round(minW * VH / VW), maxHeight: 4200,
+    autoSize: true, usePortrait: true, showCover: false, drawShadow: true, maxShadowOpacity: 0.5,
+    flippingTime: 900, startPage: startAt ?? (rtl ? N - 1 : 0), mobileScrollSupport: false, swipeDistance: 30,
+    showPageCorners: true, disableFlipByClick: true, useMouseEvents: true, clickEventForward: false,
   });
-  at = 0; setTitle();
-  setTimeout(() => book.querySelectorAll(".leaf").forEach(sized), 50);
+  pf.loadFromHTML(flipEl.querySelectorAll(".leaf"));
+  idx = pf.getCurrentPageIndex();
+  pf.on("flip", (e) => { idx = e.data; afterTurn(); });
+  pf.on("changeState", (e) => { if (e.data === "flipping" || e.data === "user_fold") { pencilSound(); if (e.data === "flipping") rustle(); hush(); } });
+  pf.on("changeOrientation", () => setTimeout(afterTurn, 50));
+  pf.on("update", () => setTimeout(() => flipEl.querySelectorAll(".leaf").forEach(sized), 50));
+  setTimeout(afterTurn, 100);
+  window.__book = { pf, get idx() { return idx; }, openPages }; // for checking from the console
 }
-addEventListener("resize", () => {
-  if (!flip) return;
-  const [w, h, display] = bookSize(); book.style.width = w + "px"; book.style.height = h + "px";
-  if (flip.data().display !== display) flip.turn("display", display);
-  flip.turn("size", w, h);
-  setTimeout(() => book.querySelectorAll(".leaf").forEach(redraw), 50);
-});
+addEventListener("resize", () => setTimeout(() => {
+  if (pf && isWide() !== wideNow) { const i = at; startBook(isWide() ? N - 1 - Math.max(0, i) : Math.max(0, i)); return; } // turned the tablet: build the book again for one or two pages (the pencil lines are kept)
+  flipEl.querySelectorAll(".leaf").forEach(redraw);
+}, 300));
 
 async function boot() {
   if (NT.base && !NT.token()) { document.getElementById("page").innerHTML = '<p class="msg">اول با این تبلت وارد حساب خانواده شوید: <a href="account.html">ورود</a></p>'; return; }
   if (NT.base) { const r = await NT.call("/class"); if (r.ok && r.body && r.body.step) step = r.body.step; }
+  await loadToys(); // Noyan's own toys for the pictures (if the cupboard has photos)
   list = pages(); startBook();
 }
 boot();
