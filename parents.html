@@ -197,6 +197,48 @@ button.danger:disabled { opacity: .6; cursor: default; }
 .liverow div { min-width: 0; display: grid; gap: 1px; }
 .liverow b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .liverow small { color: var(--muted); font-size: 13px; }
+/* The TV card: the device that plays something, drawn as a little TV with the picture on it */
+.tvset { display: grid; gap: 12px; }
+.tvset > .tvbox, .tvset > .tvstand { width: min(100%, 620px); justify-self: center; }
+.tvset > .tvstand { width: min(30%, 190px); }
+.tvbox { position: relative; background: linear-gradient(160deg, #2b3245, #161b27); border-radius: 22px; padding: 12px 12px 14px; box-shadow: 0 10px 30px rgba(22, 27, 39, .25), inset 0 1px 0 rgba(255,255,255,.08); }
+.tvscreen { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: radial-gradient(circle at 50% 40%, #3a4766, #1a2133); }
+.tvscreen img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: filter .3s; }
+.tvscreen.paused img { filter: grayscale(.6) brightness(.6); }
+.tvscreen .emoji { position: absolute; inset: 0; display: grid; place-items: center; font-size: 64px; }
+.tvscreen .shade { position: absolute; inset: auto 0 0 0; height: 55%; background: linear-gradient(transparent, rgba(0,0,0,.78)); }
+.tvscreen .badge { position: absolute; top: 10px; inset-inline-end: 10px; display: flex; align-items: center; gap: 6px; font: 700 12px/1 var(--font); color: #fff; background: rgba(217, 72, 59, .92); padding: 6px 10px; border-radius: 99px; }
+.tvscreen .badge i { width: 7px; height: 7px; border-radius: 50%; background: #fff; animation: pulse 1.4s infinite; }
+.tvscreen.paused .badge { background: rgba(60, 66, 84, .9); }
+.tvscreen.paused .badge i { animation: none; border-radius: 1px; width: 8px; height: 9px; background: linear-gradient(90deg, #fff 35%, transparent 35% 65%, #fff 65%); }
+.tvscreen .chip { position: absolute; top: 10px; inset-inline-start: 10px; font: 600 12px/1 var(--font); color: #fff; background: rgba(0,0,0,.45); padding: 6px 10px; border-radius: 99px; backdrop-filter: blur(4px); }
+.tvscreen .pausemark { position: absolute; inset: 0 0 45% 0; display: none; place-items: center; }
+.tvscreen.paused .pausemark { display: grid; }
+.tvscreen .pausemark span { width: 52px; height: 52px; border-radius: 50%; background: rgba(255,255,255,.18); display: grid; place-items: center; font-size: 26px; color: #fff; backdrop-filter: blur(4px); }
+.tvscreen .over { position: absolute; inset: auto 12px 10px; color: #fff; display: grid; gap: 6px; }
+.tvscreen .over b { font-size: 17px; line-height: 1.35; text-shadow: 0 1px 4px rgba(0,0,0,.5); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tvscreen .bar { height: 6px; border-radius: 99px; background: rgba(255,255,255,.28); overflow: hidden; direction: ltr; }
+.tvscreen .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ff6b5a, #e63946); border-radius: 99px; transition: width 1s linear; }
+.tvscreen .times { display: flex; justify-content: space-between; font: 600 12px/1 var(--font); opacity: .9; direction: ltr; }
+.tvbox .led { position: absolute; bottom: 5px; left: 50%; width: 22px; height: 3px; margin-left: -11px; border-radius: 3px; background: #4ade80; box-shadow: 0 0 6px #4ade80; }
+.tvstand { width: 30%; height: 10px; margin: -4px auto 0; background: linear-gradient(#232a3a, #3a4255); border-radius: 0 0 14px 14px; }
+.tvmeta { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; color: var(--muted); font-size: 14px; }
+.tvmeta b { color: var(--ink); }
+.tvmeta span:empty { display: none; }
+.turnpill { margin-inline-start: auto; font-weight: 700; font-size: 13px; padding: 5px 12px; border-radius: 99px; background: var(--bar-soft); color: var(--bar); }
+.turnpill.low { background: #fff1e3; color: var(--warn); }
+.turnpill.rest { background: #eaf7ef; color: var(--ok); }
+.queue { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.qcard { display: flex; gap: 10px; align-items: center; background: var(--soft); border-radius: 14px; padding: 8px; min-width: 0; }
+.qcard img, .qcard .ph { width: 84px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 9px; background: var(--line); flex: none; display: grid; place-items: center; font-size: 20px; }
+.qcard.prev img { filter: grayscale(.5); opacity: .8; }
+.qcard div { min-width: 0; display: grid; gap: 1px; }
+.qcard small { color: var(--muted); font-size: 12px; font-weight: 700; }
+.qcard.next small { color: var(--ok); }
+.qcard b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qcard span { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@keyframes pulse { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .tvscreen .badge i { animation: none; } .tvscreen .bar i { transition: none; } }
 .quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .quick button { font: inherit; border-radius: 14px; padding: 10px 8px; cursor: pointer; border: 0; color: #fff; display: grid; gap: 0; justify-items: center; line-height: 1.35; }
 .quick button b { font-size: 17px; } .quick button small { font-size: 12px; opacity: .9; }
@@ -240,6 +282,8 @@ input.sw:disabled { opacity: .45; cursor: default; }
   .quick { grid-template-columns: 1fr 1fr; }
   .quick button { padding: 12px 8px; }
   .liverow img, .liverow .ph { width: 92px; }
+  .queue { grid-template-columns: 1fr; }
+  .tvscreen .over b { font-size: 15px; -webkit-line-clamp: 1; }
   /* Clock pictures in one row that slides sideways. */
   .themes { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: 112px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 6px; margin-inline: -16px; padding-inline: 16px; scrollbar-width: none; }
   .themes::-webkit-scrollbar { display: none; }
@@ -915,7 +959,7 @@ function setupPlan(daily, plans) {
   showPlan(daily, plans);
 }
 /* ---- Now: every 5 seconds, what each open app shows (video, story, game…) ---- */
-let liveDevices = {}, titles = {};
+let liveDevices = {}, titles = {}, showNames = {}, serverSkew = 0;
 const GAME_NAMES = { trace: "بازی جاده را بکش (با انگشت روی گوشی)", pose: "بازی مثل من حرکت کن (دوربین گوشی)", mpath: "مسیر موسیقی (ایست‌رقص، آهسته و تند، بلند و آرام، طبل، دست زدن)", candles: "بازی شمع‌ها (فوت با گوشی)", tree: "بازی درخت سیب (تکان با گوشی)", balloons: "بازی بادکنک", colors: "بازی رنگ‌ها", count: "بازی شمردن", feed: "بازی غذا دادن", simon: "بازی تکرار کن", pet: "بازی دایناسور کوچولو", car: "بازی ماشین", maze: "بازی هزارتو", puzzle: "بازی پازل", pairs: "بازی جفت‌ها", sizes: "بازی کوچک تا بزرگ",
   catch: "بازی سیب بگیر", paint: "بازی رنگ‌آمیزی", story: "بازی اول کدام است", dress: "بازی لباس دایناسور", cook: "بازی ساندویچ", photo: "بازی عکاسی", climb: "بازی بالا رفتن", album: "آلبوم استیکر", hunt: "گنج رنگی",
   music: "بازی بلز", sounds: "بازی صدای حیوان‌ها", bubbles: "بازی حباب", hide: "بازی قایم‌باشک", tower: "بازی برج‌سازی", train: "بازی قطار" };
@@ -941,6 +985,71 @@ function liveLine(d) {
   lab.textContent = d.label || "دستگاه"; row.querySelector("b").textContent = what; s2.textContent = sub;
   return row;
 }
+/* The TV card. Built again every 5 s from the server; the time line moves on by itself each second
+   in between while the video plays. */
+const mmss = (x) => `${fa(Math.floor(x / 60))}:${fa(Math.floor(x % 60)).padStart(2, "۰")}`;
+const thumbOf = (v, big) => `https://i.ytimg.com/vi/${v}/${big ? "hqdefault" : "mqdefault"}.jpg`;
+let tvNow = null, tvLastImg = "";
+function tvCard(d) {
+  const box = document.createElement("div"); box.className = "tvset";
+  const video = d.state === "video" || d.state === "story";
+  let emoji = "🏠", what = "", sub = "";
+  if (video) what = (d.state === "story" ? "قصه: " : "") + (d.title || titles[d.v] || "ویدیو");
+  else if (d.state === "game") { emoji = "🎈"; what = GAME_NAMES[d.title] || "بازی"; }
+  else if (d.state === "pick") { emoji = "🎈"; what = "صفحهٔ انتخاب بازی"; }
+  else if (d.state === "pair") { emoji = "🔗"; what = "منتظر وصل شدن (کد QR)"; }
+  else { what = MODE_TEXT[d.title] || "صفحهٔ اصلی"; emoji = d.title === "bedtime" || d.title === "tomorrow" ? "🌙" : d.title === "break" ? "🛝" : "🏠"; }
+  const paused = video && d.playing === false;
+  box.innerHTML = `<div class="tvbox"><div class="tvscreen${paused ? " paused" : ""}">
+      ${video && d.v ? `<img alt="">` : `<div class="emoji"></div>`}
+      ${video ? `<div class="shade"></div><span class="badge"><i></i><em></em></span>` : ""}
+      ${video && d.s && showNames[d.s] ? `<span class="chip"></span>` : ""}
+      <div class="pausemark"><span>❚❚</span></div>
+      <div class="over"><b dir="auto"></b>${video && d.d ? `<div class="bar"><i></i></div><div class="times"><span class="tl"></span><span class="tr"></span></div>` : ""}</div>
+    </div><span class="led"></span></div><div class="tvstand"></div>
+    <div class="tvmeta"><span>📺 <b class="dev"></b></span><span class="when"></span><span class="pct"></span><span class="turnpill" hidden></span></div>`;
+  const q = (s) => box.querySelector(s);
+  if (q("img")) { q("img").src = thumbOf(d.v, true); }
+  if (q(".emoji")) q(".emoji").textContent = emoji;
+  if (q(".badge em")) q(".badge em").textContent = paused ? "متوقف" : "در حال پخش";
+  if (q(".chip")) q(".chip").textContent = showNames[d.s];
+  q(".over b").textContent = what;
+  q(".dev").textContent = d.label || "دستگاه";
+  if (!video) q(".over b").style.cssText = "font-size:15px";
+  const pill = q(".turnpill");
+  if (d.left > 0) { pill.hidden = false; pill.textContent = `⏱ ${fa(Math.ceil(d.left / 60))} دقیقه از نوبت مانده`; pill.classList.toggle("low", d.left <= 180); }
+  else if (d.left < 0) { pill.hidden = false; pill.className = "turnpill rest"; pill.textContent = `🛝 نوبت بعد ${fa(Math.ceil(-d.left / 60))} دقیقهٔ دیگر`; }
+  const turnText = d.turns ? `نوبت ${fa(Math.min(d.turn || 1, d.turns))} از ${fa(d.turns)}` : "";
+  q(".when").textContent = turnText ? "🔁 " + turnText : "";
+  // before and after
+  if (video && (d.pv || d.nv)) {
+    const qu = document.createElement("div"); qu.className = "queue";
+    const card = (kind, label, v, s, t) => {
+      const c = document.createElement("div"); c.className = "qcard " + kind;
+      c.innerHTML = v ? `<img alt=""><div><small></small><b dir="auto"></b><span></span></div>` : `<span class="ph">—</span><div><small></small><b></b></div>`;
+      c.querySelector("small").textContent = label;
+      if (v) { c.querySelector("img").src = thumbOf(v); c.querySelector("b").textContent = t || titles[v] || "ویدیو"; c.querySelector("span").textContent = showNames[s] || ""; }
+      else c.querySelector("b").textContent = kind === "prev" ? "اولین ویدیوی این بار" : "بعد از این، نوبت تمام می‌شود";
+      return c;
+    };
+    qu.append(card("prev", "⏮ قبلی", d.pv, d.ps, d.pt), card("next", "⏭ بعدی", d.nv, d.ns, d.nt));
+    box.appendChild(qu);
+  }
+  tvNow = { d, box, video, paused, turnText };
+  tvTick();
+  return box;
+}
+function tvTick() {
+  if (!tvNow || !tvNow.video || !tvNow.d.d) return;
+  const { d, box, paused, turnText } = tvNow;
+  const t = Math.min(d.d, (d.t || 0) + (paused ? 0 : Math.max(0, (Date.now() - serverSkew - d.at) / 1000)));
+  const i = box.querySelector(".bar i"); if (!i) return;
+  i.style.width = (100 * t / d.d).toFixed(2) + "%";
+  box.querySelector(".tl").textContent = mmss(t);
+  box.querySelector(".tr").textContent = mmss(d.d);
+  box.querySelector(".pct").textContent = `🎬 ${fa(Math.round(100 * t / d.d))}٪ از فیلم گذشته، ${mmss(Math.max(0, d.d - t))} مانده`;
+}
+setInterval(tvTick, 1000);
 /* The videos' volume on the family's devices: the TV picks it up within a few seconds. */
 let volume = null;
 function showVolume() { $("volNow").textContent = volume === null ? "—" : fa(volume) + "٪"; $("volDown").disabled = volume === null || volume <= 0; $("volUp").disabled = volume === null || volume >= 100; }
@@ -959,10 +1068,14 @@ async function showLive() {
   if (!r.ok || !r.body) return;
   liveDevices = r.body.devices || {};
   if (typeof r.body.volume === "number" && !$("volMsg").textContent.startsWith("صبر")) { volume = r.body.volume; showVolume(); }
+  if (typeof r.body.now === "number") serverSkew = Date.now() - r.body.now;
   const list = Object.values(liveDevices).sort((a, b) => b.at - a.at);
+  // The TV card for the device that plays something (else the newest one); the others as small rows.
+  const main = list.find((d) => d.state === "video" || d.state === "story") || list[0];
   $("live").innerHTML = "";
   if (!list.length) $("live").innerHTML = `<p class="note">الان هیچ دستگاهی برنامه را باز ندارد.</p>`;
-  for (const d of list) $("live").appendChild(liveLine(d));
+  else $("live").appendChild(tvCard(main));
+  for (const d of list) if (d !== main) $("live").appendChild(liveLine(d));
   const watching = list.find((d) => d.left > 0);
   $("qEnd").disabled = !watching; $("qLess").disabled = !watching;
 }
@@ -1135,7 +1248,7 @@ gate.then(() => Promise.all([fetch("videos.json", { cache: "no-cache" }).then((r
     "game-loudsoft": { title: "موسیقی: بلند و آرام 🔊🤫", show: "بازی" },
     "game-drum": { title: "موسیقی: طبل 🥁", show: "بازی" },
     "game-clap": { title: "موسیقی: دست زدن 👏", show: "بازی" } };
-  const showTitle = {};
+  const showTitle = showNames;
   for (const c of data.categories) { showTitle[c.key] = c.title; for (const v of c.videos) { info[v.id] = { title: v.title, show: c.title }; titles[v.id] = v.title; } }
   for (const tp of data.topics || []) for (const v of tp.videos) info[v.id] = info[v.id] || { title: v.title, show: showTitle[v.show] || "—" };
   const ids = new Set();

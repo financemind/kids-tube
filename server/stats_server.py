@@ -396,11 +396,12 @@ def plans_changed_at(fid):
 def live_set(fid, device, label, now):
     st = {"state": now.get("state") if now.get("state") in LIVE_STATES else "home", "at": now_ms(),
           "label": label[:40] if isinstance(label, str) else ""}
-    for k in ("v", "s"):
+    for k in ("v", "s", "pv", "ps", "nv", "ns"):  # this video and show, the one before it and the one coming next
         if isinstance(now.get(k), str) and KEY.match(now[k]):
             st[k] = now[k]
-    if isinstance(now.get("title"), str):
-        st["title"] = now["title"][:150]
+    for k in ("title", "pt", "nt"):
+        if isinstance(now.get(k), str):
+            st[k] = now[k][:150]
     for k in ("t", "d", "left", "turn", "turns"):
         if isinstance(now.get(k), (int, float)) and -10 ** 6 <= now[k] <= 10 ** 7:
             st[k] = int(now[k])
