@@ -389,8 +389,7 @@ const END_TRIM = 2; // seconds: stop just before the very end (the shield alread
 const $ = (id) => document.getElementById(id);
 const thumb = (id, q = "hqdefault") => `https://i.ytimg.com/vi/${id}/${q}.jpg`;
 let data = { categories: [] }, player = null, apiReady = false, tick = null;
-let volumeNow = Math.max(0, Math.min(100, Number(load("volume") ?? 100) || 0)); // how loud videos play, set from the parents' panel (0-100)
-if (load("volume") === null) volumeNow = 100;
+let volumeNow = 100; // how loud videos play, set from the parents' panel (0-100); read from storage below, once load() can run
 let extraAtStart = 0; // the parents' extra time when this video started: if it drops, a parent ended the turn
 let playingCat = null, playingId = null, locked = false, pending = null, playingTitle = "";
 
@@ -401,6 +400,7 @@ const PREVIEW = new URLSearchParams(location.search).has("preview");
 const memory = new Map();
 function save(k, v) { if (PREVIEW) { memory.set(k, v); return; } try { localStorage.setItem(k, v); } catch (e) {} }
 function load(k) { if (PREVIEW) return memory.has(k) ? memory.get(k) : null; try { return localStorage.getItem(k); } catch (e) { return null; } }
+if (load("volume") !== null) volumeNow = Math.max(0, Math.min(100, Number(load("volume")) || 0));
 
 /* Watch time, per show per local day, in seconds. Each device keeps its own
    counts (mine) and the server returns the sum of all other devices (others),
