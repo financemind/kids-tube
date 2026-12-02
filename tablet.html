@@ -236,7 +236,7 @@ book.addEventListener("pointerdown", (e) => {
   if (flip && flip.turn("animating")) return;
   const r = book.getBoundingClientRect(), fx = (e.clientX - r.left) / r.width;
   if (fx < EDGE || fx > 1 - EDGE) { // the side edges turn pages (left: next, as in a Persian book; right: back)
-    if (inCorner(e) && (e.pointerType === "touch" || !$.isTouch)) return; // on a corner turn.js curls the page itself (a finger, or the mouse on a computer)
+    if (inCorner(e) && (e.pointerType !== "mouse" || !$.isTouch)) return; // on a corner turn.js curls the page itself (a finger or the Apple Pencil, or the mouse on a computer)
     swipe = { id: e.pointerId, x: e.clientX, dir: fx < EDGE ? 1 : -1 };
     e.preventDefault(); try { book.setPointerCapture(e.pointerId); } catch (err) {}
     return;
@@ -277,8 +277,11 @@ book.addEventListener("pointermove", (e) => {
 });
 const lift = (e) => { if (swipe && swipe.id === e.pointerId) swipe = null; if (!touches[e.pointerId]) return; delete touches[e.pointerId]; if (!Object.keys(touches).length) hush(); };
 book.addEventListener("pointerup", lift); book.addEventListener("pointercancel", lift);
-// A finger that starts drawing must not also start a page curl.
-book.addEventListener("touchstart", (e) => { const t = e.touches[0]; if (t && !inCorner(t)) e.stopPropagation(); }, true);
+// A finger or pencil that starts drawing must not also start a page curl. Stopping the touch's default
+// also keeps iPad Safari from taking the Apple Pencil for scrolling or handwriting (Scribble), which
+// cancels its pointer events: without this the pencil drew nothing.
+book.addEventListener("touchstart", (e) => { const t = e.touches[0]; if (t && !inCorner(t)) { e.stopPropagation(); e.preventDefault(); } }, { capture: true, passive: false });
+book.addEventListener("touchmove", (e) => { if (Object.keys(touches).length || swipe) e.preventDefault(); }, { capture: true, passive: false });
 
 function sized(leaf) {
   const c = leaf.querySelector("canvas"), r = c.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
