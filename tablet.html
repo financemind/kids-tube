@@ -19,19 +19,20 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 html, body { margin: 0; height: 100%; overflow: hidden; touch-action: none; overscroll-behavior: none; }
 body { background: #ddd5c2; font-family: system-ui, sans-serif; color: #2b2b3a; }
-/* The book lies on a desk: the page is narrower than the screen, so a page being turned has room
-   to lift and swing out at the sides instead of being cut off (a page turned in mid-air). */
-#book { flex: 1; min-height: 0; width: 100%; position: relative; display: flex; align-items: center; justify-content: center; padding: 1vmin 0 1.5vmin; }
+/* The whole screen is the book: one page fills an upright tablet, two pages fill a wide one. */
+#book { flex: 1; min-height: 0; width: 100%; position: relative; display: flex; align-items: center; justify-content: center; }
 #flip { width: 100%; height: 100%; }
 #flip.slide { animation: slidein .38s ease-out; }
 @keyframes slidein { from { transform: translateX(-12%); opacity: .4; } to { transform: none; opacity: 1; } }
-#page { position: fixed; inset: max(2vmin, env(safe-area-inset-top)) 2vmin max(2vmin, env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: stretch; overflow: hidden; }
-.band { align-self: stretch; justify-content: flex-start; border-radius: 0 0 3vmin 3vmin; max-width: max-content; margin-inline-start: auto; display: flex; align-items: center; gap: 1.6vmin; background: #dcd8e2; border-radius: 0 0 0 3vmin; padding: 1.2vmin 3vmin 1.2vmin 2.4vmin; }
-.band .pen { width: 5.4vmin; height: 5.4vmin; border-radius: 1.4vmin; background: #f4eedf; display: grid; place-items: center; }
-.band .pen svg { width: 70%; }
-.band b { font-size: 3vmin; color: #5b576c; font-weight: 600; }
-.leaf { background: #f4eedf; overflow: hidden; border-radius: .6vmin; box-shadow: 0 .3vmin 1vmin rgba(60, 45, 20, .18); }
-.leaf > svg, .leaf > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#page { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: stretch; overflow: hidden; }
+.leaf .band { position: absolute; top: 0; right: 0; z-index: 1; pointer-events: none; align-self: stretch; justify-content: flex-start; border-radius: 0 0 3vmin 3vmin; max-width: max-content; margin-inline-start: auto; display: flex; align-items: center; gap: 1.6vmin; background: #dcd8e2; border-radius: 0 0 0 3vmin; padding: 1.2vmin 3vmin 1.2vmin 2.4vmin; }
+.leaf .band .pen { width: 5.4vmin; height: 5.4vmin; border-radius: 1.4vmin; background: #f4eedf; display: grid; place-items: center; }
+.leaf .band .pen svg { width: 70%; }
+.leaf .band b { font-size: 3vmin; color: #5b576c; font-weight: 600; }
+.leaf { background: #f4eedf; overflow: hidden; }
+/* the page's title sits in a band at its top; the drawing and the pencil fill the rest */
+.leaf > svg, .leaf > canvas { position: absolute; left: 0; right: 0; bottom: 0; top: var(--head); width: 100%; height: calc(100% - var(--head)); display: block; }
+:root { --head: 8.5vmin; }
 /* soft like paper: no pure white or strong colours, a warm tint, and a faint paper grain */
 .leaf svg { filter: saturate(.72) brightness(.96) sepia(.1); }
 .leaf .grain { position: absolute; inset: 0; pointer-events: none; opacity: .2; mix-blend-mode: multiply; background-image: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%27160%27 height=%27160%27%3E%3Cfilter id=%27n%27%3E%3CfeTurbulence type=%27fractalNoise%27 baseFrequency=%27.9%27 numOctaves=%272%27/%3E%3CfeColorMatrix values=%270 0 0 0 .45 0 0 0 0 .4 0 0 0 0 .3 0 0 0 .9 0%27/%3E%3C/filter%3E%3Crect width=%27160%27 height=%27160%27 filter=%27url(%23n)%27/%3E%3C/svg%3E"); }
@@ -42,7 +43,7 @@ body { background: #ddd5c2; font-family: system-ui, sans-serif; color: #2b2b3a; 
 </style>
 </head>
 <body>
-<div id="page"><div class="band"><span class="pen"></span><b id="title">کتاب کار نویان</b></div><div id="book"><div id="flip"></div></div></div>
+<div id="page"><div id="book"><div id="flip"></div></div></div>
 <script src="https://cdn.jsdelivr.net/npm/page-flip@2.0.7/dist/js/page-flip.browser.js"></script>
 <script src="auth.js"></script>
 <script>
@@ -78,7 +79,6 @@ async function loadToys() {
     if (m.ok && m.body && m.body.data) { TOY[t.id] = m.body.data; CUT[t.id] = kind === "cut"; }
   }));
 }
-document.querySelector(".band .pen").innerHTML = PEN;
 
 // ---- the pages (only drawings), upright like the paper book: 640 x 900 ----
 const VW = 640, VH = 900;
@@ -161,7 +161,7 @@ const ink = {}; // page key -> [{ seed, pts: [[x, y, speed], …] }]
 let list = [], at = 0, N = 0; // N: pages in the book (the worksheets and a cover)
 const LEAD = [74, 70, 64]; // graphite colour, warm and not black
 
-const setTitle = () => { document.getElementById("title").textContent = (list[at] || coverPage()).title; };
+const setTitle = () => {}; // each page shows its own title in its band
 // The book library numbers pages from left to right; a Persian book goes the other way, so our page i is its page N-1-i, and its first page is the cover.
 let rtl = true; // a wide screen shows an open Persian book (pages in reverse, the left page turns over to the right); an upright one shows one page turned from the right edge
 const ourIndex = (d) => (rtl ? (d <= 0 ? -1 : N - 1 - d) : (d >= N - 1 ? -1 : d)); // StPageFlip page d -> our page (-1: the cover)
@@ -169,7 +169,7 @@ function rng(seed) { let s = seed >>> 0 || 1; return () => ((s = (s * 1664525 + 
 function makeLeaf(k) {
   const i = ourIndex(k), p = i < 0 ? coverPage() : list[i], leaf = document.createElement("div");
   leaf.className = "leaf";
-  leaf.innerHTML = `<svg viewBox="0 0 ${VW} ${VH}" preserveAspectRatio="xMidYMid meet">${p.svg}</svg><canvas></canvas><div class="grain"></div>${i < 0 ? "" : `<div class="pageno">${FA(i + 1)}</div>`}`;
+  leaf.innerHTML = `<svg viewBox="0 0 ${VW} ${VH}" preserveAspectRatio="xMidYMid meet">${p.svg}</svg><canvas></canvas><div class="grain"></div><div class="band"><span class="pen">${PEN}</span><b>${p.title}</b></div>${i < 0 ? "" : `<div class="pageno">${FA(i + 1)}</div>`}`;
   leaf.dataset.page = k; // turn.js's page number; the ink is kept under it
   return leaf;
 }
@@ -334,9 +334,10 @@ function startBook(startAt) {
   for (let d = 0; d < N; d++) flipEl.appendChild(makeLeaf(d));
   // One page when the screen stands up, two when it lies wide: StPageFlip shows one page when the
   // book is narrower than two of its smallest pages, so the smallest page is set from the screen.
-  const minW = Math.round(Math.min(innerWidth, innerHeight) * 0.56);
+  const box = host.getBoundingClientRect(), PW = Math.floor(rtl ? box.width / 2 : box.width), PH = Math.floor(box.height);
+  const minW = Math.round(rtl ? PW * 0.9 : box.width * 0.6); // StPageFlip shows one page when the book is narrower than two of these
   pf = new St.PageFlip(flipEl, {
-    width: VW, height: VH, size: "stretch", minWidth: minW, maxWidth: 3000, minHeight: Math.round(minW * VH / VW), maxHeight: 4200,
+    width: PW, height: PH, size: "stretch", minWidth: minW, maxWidth: 6000, minHeight: Math.round(minW * PH / PW), maxHeight: 6000,
     autoSize: true, usePortrait: true, showCover: false, drawShadow: true, maxShadowOpacity: 0.5,
     flippingTime: 900, startPage: startAt ?? (rtl ? N - 1 : 0), mobileScrollSupport: false, swipeDistance: 30,
     showPageCorners: true, disableFlipByClick: true, useMouseEvents: true, clickEventForward: false,
