@@ -98,6 +98,21 @@ class ServerTest(unittest.TestCase):
         _, p2 = self.post("/api/pair/new")
         self.assertEqual(self.post("/api/pair/approve", {"code": p2["code"]}, tv)[0], 403)
 
+    def test_diagnostics_are_kept_apart_from_the_log(self):
+        tok = self.signup()
+        self.assertEqual(self.post("/api/diag", {"device": "tv1", "events": [{"k": "x"}]})[0], 401)  # needs a login
+        self.assertEqual(self.post("/api/diag", {"device": "tv1", "events": "nope"}, tok)[0], 400)
+        big = {"k": "yt-error", "trail": ["x" * 100] * 400}  # 40 KB: too big, kept only as a note
+        code, body = self.post("/api/diag", {"device": "tv1", "events": [{"k": "yt-error", "code": 5, "trail": [{"st": 3}]}, big, 7]}, tok)
+        self.assertEqual((code, body["kept"]), (200, 2))
+        fid = self.mod.read_json(self.mod.ACCOUNTS, {})["users"]["mom@example.com"]["fid"]
+        d = self.mod.fam_path(fid, "diag")
+        lines = [json.loads(l) for f in os.listdir(d) for l in open(os.path.join(d, f))]
+        self.assertEqual(lines[0]["ev"]["code"], 5)
+        self.assertEqual(lines[0]["d"], "tv1")
+        self.assertEqual(lines[1]["ev"], {"k": "yt-error", "too_big": lines[1]["ev"]["too_big"]})
+        self.assertFalse(os.path.exists(self.mod.fam_path(fid, "log")))  # the parents' log stays clean
+
     def test_families_are_separate_and_logins_can_be_removed(self):
         a, b = self.signup(), self.signup("dad@example.org")
         self.post("/api/sync", {"device": "a1", "resetSeen": 0, "data": {"watch": {"2026-11-19": {"paw": 300}}}}, a)

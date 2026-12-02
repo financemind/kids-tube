@@ -372,6 +372,7 @@ body.night .home { position: relative; z-index: 1; }
 </section>
 
 <script src="auth.js"></script>
+<script src="diag.js?v=1"></script><!-- fault finding: a detailed player record sent to our server when something goes wrong -->
 <script src="clock-themes.js?v=3"></script>
 <script>
 // A scanned pairing QR code opens /?c=CODE: go to the account page to approve it.
@@ -1094,6 +1095,7 @@ function openVideo(v, c) {
   playingCat = c; playingId = v.id; locked = false; sessionSecs = 0; extraAtStart = plan().extra || 0;
   const start = resumeAt(v.id);
   logAction("open", { from: start, t: start, code: 1 });
+  if (window.diag) diag.note("open", { v: v.id, from: Math.round(start) });
   $("home").hidden = true;
   $("stage").hidden = false;
   setPlayIcon(false);
@@ -1105,7 +1107,9 @@ function openVideo(v, c) {
     host: "https://www.youtube-nocookie.com",
     videoId: v.id,
     playerVars: { start: Math.floor(start), autoplay: 1, controls: 0, rel: 0, modestbranding: 1, disablekb: 1, fs: 0, iv_load_policy: 3, playsinline: 1, cc_load_policy: 0 },
-    events: { onReady: (e) => { e.target.unMute(); e.target.setVolume(volumeNow); e.target.playVideo(); }, onStateChange: onState, onError: onErr },
+    events: { onReady: (e) => { e.target.unMute(); e.target.setVolume(volumeNow); e.target.playVideo(); },
+      onStateChange: (e) => { if (window.diag) diag.state(e); onState(e); }, onError: (e) => { if (window.diag) diag.error(e); onErr(e); },
+      onPlaybackQualityChange: (e) => { if (window.diag) diag.quality(e); }, onPlaybackRateChange: (e) => { if (window.diag) diag.rate(e); } },
   });
 }
 window.onYouTubeIframeAPIReady = () => { apiReady = true; if (pending) { const [v, c] = pending; pending = null; openVideo(v, c); } };
@@ -1446,6 +1450,7 @@ function timeUpSound() {
 
 let errRun = 0; // videos in a row that would not play
 const retried = {}; // video id -> times tried again after error 5 since it last opened
+if (window.diag) diag.use(() => ({ player, playingId, playingCat, retried, device }));
 const RETRY_5 = 4; // error 5 is a hiccup of the TV's old player (it hits every show there): try the same video up to 4 times
 function onErr(e) {
   const code = e && e.data;
@@ -1453,7 +1458,7 @@ function onErr(e) {
   if (code === 5 && (retried[playingId] || 0) < RETRY_5 && player) { // a hiccup of the player: the same video again, from where it was
     retried[playingId] = (retried[playingId] || 0) + 1;
     const id = playingId, at = resumeAt(id);
-    setTimeout(() => { if (playingId === id && !$("stage").hidden) player.loadVideoById({ videoId: id, startSeconds: at }); }, 1500);
+    setTimeout(() => { if (playingId === id && !$("stage").hidden) { if (window.diag) diag.note("retry", { v: id, from: Math.round(at), n: retried[id] }); player.loadVideoById({ videoId: id, startSeconds: at }); } }, 1500);
     return;
   }
   locked = true;

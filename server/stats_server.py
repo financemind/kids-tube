@@ -821,6 +821,32 @@ def append_log(fid, events, device, label):
             f.write("\n".join(lines) + "\n")
 
 
+DIAG_EVENT_MAX = 30_000  # one diagnostics event, as JSON
+DIAG_DAY_MAX = 30_000_000  # a day's diagnostics file stops growing here
+
+
+def append_diag(fid, events, device):
+    """Detailed TV diagnostics (player trail, errors, network) for finding faults. Kept apart from
+    the parents' log in <family>/diag/<UTC day>.jsonl, one {"at", "d", "ev"} per line."""
+    lines = []
+    for ev in events[:50]:
+        if not isinstance(ev, dict):
+            continue
+        raw = json.dumps(ev, ensure_ascii=False)
+        if len(raw) > DIAG_EVENT_MAX:
+            ev = {"k": str(ev.get("k", ""))[:40], "too_big": len(raw)}
+        lines.append(json.dumps({"at": now_ms(), "d": device, "ev": ev}, ensure_ascii=False))
+    if not lines:
+        return 0
+    os.makedirs(fam_path(fid, "diag"), exist_ok=True)
+    path = os.path.join(fam_path(fid, "diag"), time.strftime("%Y-%m-%d", time.gmtime()) + ".jsonl")
+    if os.path.exists(path) and os.path.getsize(path) > DIAG_DAY_MAX:
+        return 0
+    with open(path, "a") as f:
+        f.write("\n".join(lines) + "\n")
+    return len(lines)
+
+
 def read_log(fid, since):
     out = []
     t = max(since / 1000, time.time() - 8 * 86400)
@@ -1097,6 +1123,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(400, {"error": "bad request"})
             code, result = sync(fid, body)
             return self.reply(code, result)
+        if path == "/api/diag":
+            events, dev = body.get("events"), body.get("device")
+            if not isinstance(events, list) or not (isinstance(dev, str) and KEY.match(dev)):
+                return self.reply(400, {"error": "bad request"})
+            return self.reply(200, {"kept": append_diag(fid, events, dev)})
         if path == "/api/plan":
             day, turns, minutes = body.get("day"), body.get("turns"), body.get("minutes")
             extra, bedtime = body.get("extra", 0), body.get("bedtime")
