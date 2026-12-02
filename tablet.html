@@ -10,8 +10,9 @@
 <style>
 /* A sheet of paper on the tablet, like a page of Noyan's activity book (our own
    pictures in book/). It does nothing by itself: no sounds, no checking, no
-   animations. The only thing that happens is that a finger leaves a pencil line
-   where it touches, and the line stays (there is no eraser), as on paper.
+   animations. A finger or the Apple Pencil leaves a pencil line where it touches (pressed harder is
+   darker, the pencil on its side shades); the eraser from the pencil case at the bottom lifts it
+   little by little over several rubs and leaves a faint trace, as on paper.
    Pages: straight lines from the star to the dot, numbered dots to join (as many
    dots as the TV number class step), and roads for the planes. Pages turn like paper with StPageFlip (a real curl): pull the left page's edge
    over to the right for the next page (the right edge goes back), with a paper sound;
@@ -37,13 +38,23 @@ body { background: #ddd5c2; font-family: system-ui, sans-serif; color: #2b2b3a; 
 .leaf svg { filter: saturate(.72) brightness(.96) sepia(.1); }
 .leaf .grain { position: absolute; inset: 0; pointer-events: none; opacity: .2; mix-blend-mode: multiply; background-image: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%27160%27 height=%27160%27%3E%3Cfilter id=%27n%27%3E%3CfeTurbulence type=%27fractalNoise%27 baseFrequency=%27.9%27 numOctaves=%272%27/%3E%3CfeColorMatrix values=%270 0 0 0 .45 0 0 0 0 .4 0 0 0 0 .3 0 0 0 .9 0%27/%3E%3C/filter%3E%3Crect width=%27160%27 height=%27160%27 filter=%27url(%23n)%27/%3E%3C/svg%3E"); }
 .leaf .grain::after { content: ""; position: absolute; inset: 0; opacity: .5; mix-blend-mode: multiply; background-image: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%27420%27 height=%27420%27%3E%3Cfilter id=%27f%27%3E%3CfeTurbulence type=%27fractalNoise%27 baseFrequency=%27.012 .06%27 numOctaves=%273%27 seed=%277%27/%3E%3CfeColorMatrix values=%270 0 0 0 .5 0 0 0 0 .44 0 0 0 0 .33 0 0 0 .55 0%27/%3E%3C/filter%3E%3Crect width=%27420%27 height=%27420%27 filter=%27url(%23f)%27/%3E%3C/svg%3E"); }
+/* the faint trace an eraser leaves where the pencil was: never rubbed away */
+.leaf > canvas.ghost { opacity: .14; filter: blur(.6px); }
+/* the pencil case: the pencil and the eraser lie at the bottom; the one in hand is lifted a little */
+#tools { position: absolute; bottom: max(1vmin, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); z-index: 50; display: flex; gap: 2.4vmin; align-items: flex-end; padding: .8vmin 2.4vmin .4vmin; background: rgba(200, 188, 162, .5); border-radius: 2.4vmin 2.4vmin 1.2vmin 1.2vmin; touch-action: none; }
+#tools button { border: 0; background: none; padding: 0; width: 13vmin; height: 6vmin; transform: translateY(1.4vmin); transition: transform .25s ease; cursor: pointer; }
+#tools button.on { transform: translateY(-.4vmin); }
+#tools svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 .3vmin .3vmin rgba(60, 45, 20, .25)); }
 .pageno { position: absolute; bottom: 1.4vmin; left: 50%; transform: translateX(-50%); font-size: 2.4vmin; color: #b9b09d; pointer-events: none; }
 .msg { font-size: 4vmin; text-align: center; margin: 20vh auto; max-width: 80vw; }
 .msg a { color: #2f7fe0; }
 </style>
 </head>
 <body>
-<div id="page"><div id="book"><div id="flip"></div></div></div>
+<div id="page"><div id="book"><div id="flip"></div></div><div id="tools"><button class="on" data-t="pen" aria-label="مداد"><svg viewBox="0 0 130 40"><path d="M2 20 L16 15 L16 25 Z" fill="#4a463e"/><path d="M16 15 L34 9 L34 31 L16 25 Z" fill="#e8c9a0"/><path d="M16 15 L34 9 L34 20 Z" fill="#f1d9b8"/>
+<rect x="34" y="9" width="70" height="22" fill="#f2c230"/><rect x="34" y="9" width="70" height="7" fill="#f7d75e"/><rect x="34" y="24" width="70" height="7" fill="#d9a91f"/>
+<rect x="104" y="8" width="12" height="24" rx="2" fill="#b9bcc2"/><path d="M107 8V32M111 8V32" stroke="#8e9198" stroke-width="1.5"/><rect x="116" y="9" width="12" height="22" rx="5" fill="#e98a9a"/></svg></button><button data-t="erase" aria-label="پاک‌کن"><svg viewBox="0 0 130 40"><g transform="rotate(-6 65 20)"><rect x="14" y="6" width="104" height="28" rx="6" fill="#f3ece4"/><rect x="14" y="6" width="104" height="9" rx="6" fill="#fbf7f2"/>
+<rect x="56" y="5" width="62" height="30" rx="3" fill="#3f6fb5"/><rect x="56" y="5" width="62" height="9" rx="3" fill="#5a8ad0"/><path d="M66 20H108" stroke="#cfe0f5" stroke-width="3" stroke-linecap="round"/></g></svg></button></div></div>
 <script src="https://cdn.jsdelivr.net/npm/page-flip@2.0.7/dist/js/page-flip.browser.js"></script>
 <script src="auth.js"></script>
 <script>
@@ -169,70 +180,152 @@ function rng(seed) { let s = seed >>> 0 || 1; return () => ((s = (s * 1664525 + 
 function makeLeaf(k) {
   const i = ourIndex(k), p = i < 0 ? coverPage() : list[i], leaf = document.createElement("div");
   leaf.className = "leaf";
-  leaf.innerHTML = `<svg viewBox="0 0 ${VW} ${VH}" preserveAspectRatio="xMidYMid meet">${p.svg}</svg><canvas></canvas><div class="grain"></div><div class="band"><span class="pen">${PEN}</span><b>${p.title}</b></div>${i < 0 ? "" : `<div class="pageno">${FA(i + 1)}</div>`}`;
+  leaf.innerHTML = `<svg viewBox="0 0 ${VW} ${VH}" preserveAspectRatio="xMidYMid meet">${p.svg}</svg><canvas class="ghost"></canvas><canvas class="ink"></canvas><div class="grain"></div><div class="band"><span class="pen">${PEN}</span><b>${p.title}</b></div>${i < 0 ? "" : `<div class="pageno">${FA(i + 1)}</div>`}`;
   leaf.dataset.page = k; // turn.js's page number; the ink is kept under it
   return leaf;
 }
 // From page units to canvas pixels (the drawing keeps its proportions inside the leaf).
 function mapper(leaf) {
-  const c = leaf.querySelector("canvas"), r = c.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  const c = leaf.querySelector("canvas.ink"), r = c.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
   const k = Math.min(r.width / VW, r.height / VH), ox = (r.width - VW * k) / 2, oy = (r.height - VH * k) / 2;
   return { k: k * dpr, x: (x) => (ox + x * k) * dpr, y: (y) => (oy + y * k) * dpr, from: (cx, cy) => [(cx - r.left - ox) / k, (cy - r.top - oy) / k] };
 }
 function redraw(leaf) {
-  const c = leaf.querySelector("canvas"), r = c.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
-  c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr);
-  const ctx = c.getContext("2d"), m = mapper(leaf);
-  (ink[leaf.dataset.page] || []).forEach((st) => { const rand = rng(st.seed); for (let j = 1; j < st.pts.length; j++) segment(ctx, m, st.pts[j - 1], st.pts[j], rand); if (st.pts.length === 1) segment(ctx, m, st.pts[0], st.pts[0], rand); });
+  const c = leaf.querySelector("canvas.ink"), g = leaf.querySelector("canvas.ghost"), r = c.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  c.width = g.width = Math.round(r.width * dpr); c.height = g.height = Math.round(r.height * dpr);
+  const ctx = c.getContext("2d"), gtx = g.getContext("2d"), m = mapper(leaf);
+  (ink[leaf.dataset.page] || []).forEach((st) => { // in order: lines, and the eraser rubbing over them
+    const draw = st.tool === "erase" ? rubOut : segment, pts = st.pts;
+    let rand = rng(st.seed);
+    for (let j = 1; j < pts.length; j++) draw(ctx, m, pts[j - 1], pts[j], rand);
+    if (pts.length === 1) draw(ctx, m, pts[0], pts[0], rand);
+    if (st.tool === "erase") return;
+    rand = rng(st.seed); // the faint trace of the same line
+    for (let j = 1; j < pts.length; j++) segment(gtx, m, pts[j - 1], pts[j], rand);
+    if (pts.length === 1) segment(gtx, m, pts[0], pts[0], rand);
+  });
 }
 // One piece of line: a soft core and many tiny grains of graphite around it, like a soft pencil on paper.
+// Points are [x, y, speed, pressure, tilt]: pressed harder, the line is darker and a little wider;
+// the Apple Pencil held on its side (tilt) gives a wide, light shading line, as a real pencil does.
 function segment(ctx, m, a, b, rand) {
   const x0 = m.x(a[0]), y0 = m.y(a[1]), x1 = m.x(b[0]), y1 = m.y(b[1]);
-  const w = m.k * (7.5 - Math.min(2.5, b[2] * 1.6)); // a little thinner when fast
+  const press = b[3] ?? 0.5, tilt = b[4] || 0;
+  const w = m.k * (7.5 - Math.min(2.5, b[2] * 1.6)) * (0.75 + press * 0.5) * (1 + tilt * 2.2); // a little thinner when fast
+  const dark = (0.55 + press * 0.9) * (1 - tilt * 0.55);
   const d = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.ceil(d / (w * 0.18)));
-  ctx.strokeStyle = `rgba(${LEAD},0.32)`; ctx.lineWidth = w * 0.7; ctx.lineCap = "round";
+  ctx.strokeStyle = `rgba(${LEAD},${0.32 * dark})`; ctx.lineWidth = w * 0.7; ctx.lineCap = "round";
   ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1 + 0.01, y1); ctx.stroke();
   for (let i = 0; i <= n; i++) {
     const t = i / n, cx = x0 + (x1 - x0) * t, cy = y0 + (y1 - y0) * t;
     for (let g = 0; g < 5; g++) {
       const ang = rand() * Math.PI * 2, rr = (rand() + rand() - 1) * w * 0.55;
-      ctx.fillStyle = `rgba(${LEAD},${0.18 + rand() * 0.42})`;
+      ctx.fillStyle = `rgba(${LEAD},${(0.18 + rand() * 0.42) * dark})`;
       const s = m.k * (0.5 + rand() * 0.9);
       ctx.fillRect(cx + Math.cos(ang) * rr, cy + Math.sin(ang) * rr, s, s);
     }
   }
 }
 
-// ---- the sound of a pencil: filtered noise, louder and brighter the faster the finger moves ----
+// The eraser: each rub lifts only part of the graphite, unevenly (the rubber touches the paper in
+// patches), so it takes several rubs to clean a line; the faint trace (the ghost canvas) stays.
+const ERASER = 30; // the eraser's width in page units
+function rubOut(ctx, m, a, b, rand) {
+  const x0 = m.x(a[0]), y0 = m.y(a[1]), x1 = m.x(b[0]), y1 = m.y(b[1]), w = m.k * ERASER;
+  const d = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.ceil(d / (w * 0.22)));
+  ctx.save(); ctx.globalCompositeOperation = "destination-out";
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, cx = x0 + (x1 - x0) * t, cy = y0 + (y1 - y0) * t;
+    for (let g = 0; g < 7; g++) {
+      const ox = (rand() + rand() - 1) * w * 0.5, oy = (rand() + rand() - 1) * w * 0.5, r = w * (0.1 + rand() * 0.16);
+      ctx.fillStyle = `rgba(0,0,0,${0.012 + rand() * 0.03})`; // a little each time: about a third of the graphite per rub
+      ctx.beginPath(); ctx.arc(cx + ox, cy + oy, r, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+// ---- the sound: real recordings of a pencil and an eraser, played following the hand ----
+// sounds/pencil.m4a and sounds/eraser.m4a hold only the parts where the pencil (or the eraser)
+// touches the paper, no pauses (tools/make_sound_bank.py); the .json marks every 20 ms how
+// bright the sound is there (a fast stroke sounds brighter). While the hand moves, the sound is
+// played in small overlapping pieces (75 ms, crossfaded so they join smoothly):
+// - it starts at once when the hand moves, and stops about 50 ms after the hand stops;
+// - slow is soft and quieter, fast is brighter and louder; the Apple Pencil pressed harder is louder;
+// - a straight line reads on through one steady stroke of the recording; a turn jumps to a new
+//   place (the texture changes as with a real pencil), and a sharp turn or going back gives the
+//   little catch a real pencil or eraser makes.
+const GRAIN = 0.075, STEP = GRAIN / 2, HANN = new Float32Array(64).map((_, i) => Math.sin(Math.PI * i / 63) ** 2);
+const bankFiles = {}; // fetched as the page opens, so the first line already has its sound
+for (const name of ["pencil", "eraser"]) bankFiles[name] = Promise.all([fetch(`sounds/${name}.m4a`).then((r) => r.arrayBuffer()), fetch(`sounds/${name}.json`).then((r) => r.json())]).catch(() => null);
 let audio = null;
 function pencilSound() {
   if (audio) return audio;
   try {
     const ac = new (window.AudioContext || window.webkitAudioContext)();
-    const len = ac.sampleRate * 2, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
-    let last = 0;
-    for (let i = 0; i < len; i++) { // rough noise with small "grain" clicks, like graphite on paper fibres
-      const white = Math.random() * 2 - 1; last = 0.6 * last + 0.4 * white;
-      d[i] = last * 0.7 + (Math.random() < 0.004 ? (Math.random() * 2 - 1) * 0.9 : 0);
-    }
-    const src = ac.createBufferSource(); src.buffer = buf; src.loop = true;
-    const hp = ac.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 900;
-    const bp = ac.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 3200; bp.Q.value = 0.6;
-    const gain = ac.createGain(); gain.gain.value = 0;
-    src.connect(hp); hp.connect(bp); bp.connect(gain); gain.connect(ac.destination); src.start();
-    audio = { ac, gain, bp, src };
-  } catch (e) { audio = { ac: null }; }
+    const master = ac.createGain(); master.connect(ac.destination); // everything the pencil and eraser say goes out here
+    audio = { ac, master, banks: {} };
+    for (const name of Object.keys(bankFiles)) bankFiles[name].then((got) => {
+      if (!got) return;
+      ac.decodeAudioData(got[0].slice(0), (buf) => {
+        const out = ac.createGain(); out.gain.value = 0; out.connect(audio.master);
+        const byQ = got[1].q.map((q, i) => [q, i]).sort((x, y) => x[0] - y[0]);
+        audio.banks[name] = { buf, map: got[1], byQ, out, pos: 0, next: 0, on: false, v: 0, press: 0.5, turn: 0, moved: 0 };
+      }, () => {});
+    });
+  } catch (e) { audio = { ac: null, banks: {} }; }
   return audio;
 }
-function scratch(speed) { // speed in page units per millisecond
+function placeFor(b, target) { // a place in the recording about as bright as wanted
+  let lo = 0, hi = b.byQ.length - 1;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (b.byQ[mid][0] < target) lo = mid + 1; else hi = mid; }
+  const k = Math.max(0, Math.min(b.byQ.length - 1, lo + Math.round((Math.random() - 0.5) * 24)));
+  return Math.min(b.byQ[k][1], b.map.q.length - 6) * b.map.hop;
+}
+function grainAt(b, t) {
+  const ac = audio.ac, target = Math.round(99 * Math.min(1, 0.1 + b.v * 0.9)), i = Math.floor(b.pos / b.map.hop);
+  const goesOn = i < b.map.q.length - 5 && Math.abs(b.map.q[i] - target) < 22 && b.turn < 0.5; // a straight line: the same stroke goes on
+  if (!goesOn) b.pos = placeFor(b, target);
+  const src = ac.createBufferSource(), g = ac.createGain(), rate = 0.94 + b.v * 0.14;
+  src.buffer = b.buf; src.playbackRate.value = rate;
+  g.gain.setValueAtTime(0, t); g.gain.setValueCurveAtTime(HANN, t, GRAIN);
+  src.connect(g); g.connect(b.out); src.start(t, b.pos, GRAIN + 0.01);
+  b.pos += STEP * rate; b.turn *= 0.5;
+}
+function accent(b, amp, len = 0.03) { // the little catch: a short, louder piece from a bright place
+  const ac = audio.ac, t = ac.currentTime + 0.002, src = ac.createBufferSource(), g = ac.createGain();
+  src.buffer = b.buf; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(amp, t + 0.003); g.gain.exponentialRampToValueAtTime(0.001, t + len);
+  src.connect(g); g.connect(audio.master); src.start(t, placeFor(b, 85), len + 0.01);
+}
+function pump(b) {
+  const now = audio.ac.currentTime;
+  if (performance.now() - b.moved > 40) return quiet(b); // the hand stopped: the pencil goes quiet
+  while (b.next < now + 0.05) { grainAt(b, Math.max(b.next, now)); b.next = Math.max(b.next, now) + STEP; }
+}
+function quiet(b) { if (!b.on) return; const t = audio.ac.currentTime; b.out.gain.cancelScheduledValues(t); b.out.gain.setTargetAtTime(0, t, 0.012); b.on = false; }
+setInterval(() => { if (audio && audio.ac) for (const b of Object.values(audio.banks)) if (b.on) pump(b); }, 12);
+// One bit of line: speed in page units per millisecond, the turn in radians since the last bit.
+function feed(name, speed, press, turn) {
   const a = pencilSound(); if (!a.ac) return;
   if (a.ac.state === "suspended") a.ac.resume();
-  const t = a.ac.currentTime, v = Math.min(1, speed / 1.4);
-  a.gain.gain.setTargetAtTime(v * 0.55, t, 0.025);
-  a.bp.frequency.setTargetAtTime(2400 + v * 2600, t, 0.04);
-  a.src.playbackRate.setTargetAtTime(0.85 + v * 0.3 + (Math.random() - 0.5) * 0.08, t, 0.03);
+  const b = a.banks[name]; if (!b) return;
+  const t = a.ac.currentTime, v = Math.min(1, speed / 1.2);
+  b.v = b.on ? b.v * 0.6 + v * 0.4 : v; b.press = press; b.moved = performance.now();
+  if (turn > 1.6 && b.on) accent(b, name === "eraser" ? 0.5 : 0.28); // going back or a sharp corner
+  b.turn = Math.max(b.turn, turn);
+  const lvl = (name === "pencil" ? 0.08 + 0.92 * b.v ** 0.6 : 0.15 + 0.85 * b.v ** 0.7) * (0.55 + press * 0.9); // very slow is soft, fast is clearly louder
+  b.out.gain.cancelScheduledValues(t); b.out.gain.setTargetAtTime(lvl, t, b.on ? 0.03 : 0.004);
+  if (!b.on) { b.on = true; b.next = t + 0.004; }
+  pump(b);
 }
-function hush() { if (audio && audio.ac) audio.gain.gain.setTargetAtTime(0, audio.ac.currentTime, 0.04); }
+const scratch = (speed, press, turn) => feed("pencil", speed, press, turn);
+const rub = (speed, press, turn) => feed("eraser", speed, press, turn);
+function tap(press = 0.5) { // the pencil touching the paper: a small soft tick
+  const a = pencilSound(); if (!a.ac) return;
+  if (a.ac.state === "suspended") a.ac.resume();
+  const b = a.banks.pencil; if (b) accent(b, 0.12 + press * 0.2, 0.02);
+}
+function hush() { if (audio && audio.ac) for (const b of Object.values(audio.banks)) quiet(b); }
 function rustle() { // a page turning: a soft paper swish
   const a = pencilSound(); if (!a.ac) return;
   const ac = a.ac, len = ac.sampleRate * 0.5, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
@@ -277,6 +370,19 @@ for (const type of ["mousedown", "touchstart"]) {
   }, { capture: true, passive: false });
 }
 book.addEventListener("touchmove", (e) => { if (Object.keys(touches).length) e.preventDefault(); }, { capture: true, passive: false });
+// The Apple Pencil tells how hard it presses and how far it leans; a finger is a medium pencil held upright.
+const penPress = (e) => (e.pointerType === "pen" && e.pressure > 0 ? Math.min(1, e.pressure) : 0.5);
+const penTilt = (e) => {
+  if (e.pointerType !== "pen") return 0;
+  const alt = typeof e.altitudeAngle === "number" ? e.altitudeAngle : Math.PI / 2 - Math.min(Math.PI / 2, Math.hypot(e.tiltX || 0, e.tiltY || 0) * Math.PI / 180);
+  return Math.max(0, Math.min(1, (1 - alt / (Math.PI / 2) - 0.35) / 0.5)); // only a pencil really on its side shades
+};
+let hand = "pen"; // the pencil or the eraser, picked from the pencil case at the bottom
+const toolBox = document.getElementById("tools");
+toolBox.addEventListener("pointerdown", (e) => {
+  const b = e.target.closest("button"); e.preventDefault(); e.stopPropagation(); if (!b) return;
+  hand = b.dataset.t; toolBox.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+});
 const leafAt = (x, y) => { const el = document.elementFromPoint(x, y); return el && el.closest(".leaf"); };
 book.addEventListener("pointerdown", (e) => {
   if (!rtl && inLeftEdge(e.clientX)) { back = { id: e.pointerId, x: e.clientX }; e.preventDefault(); try { book.setPointerCapture(e.pointerId); } catch (err) {} return; }
@@ -284,12 +390,16 @@ book.addEventListener("pointerdown", (e) => {
   const leaf = leafAt(e.clientX, e.clientY); if (!leaf || !openPages().includes(+leaf.dataset.page)) return; // only the open pages
   sized(leaf);
   e.preventDefault(); try { book.setPointerCapture(e.pointerId); } catch (err) {}
-  pencilSound();
+  const tool = (e.buttons & 32) ? "erase" : hand; // a pen's own eraser end (Surface and others) erases too
+  const press = penPress(e), tilt = penTilt(e);
+  if (tool === "pen") tap(press);
   const m = mapper(leaf), [x, y] = m.from(e.clientX, e.clientY), page = +leaf.dataset.page;
-  const st = { seed: (Math.random() * 1e9) | 0, pts: [[x, y, 0]] };
+  const st = { seed: (Math.random() * 1e9) | 0, tool, pts: [[x, y, 0, press, tilt]] };
   (ink[page] = ink[page] || []).push(st);
-  const t = touches[e.pointerId] = { st, m, ctx: leaf.querySelector("canvas").getContext("2d"), rand: rng(st.seed), t: performance.now() };
-  segment(t.ctx, m, st.pts[0], st.pts[0], t.rand);
+  const t = touches[e.pointerId] = { st, m, ctx: leaf.querySelector("canvas.ink").getContext("2d"), gtx: leaf.querySelector("canvas.ghost").getContext("2d"),
+    rand: rng(st.seed), grand: rng(st.seed), t: performance.now() };
+  if (tool === "pen") { segment(t.ctx, m, st.pts[0], st.pts[0], t.rand); segment(t.gtx, m, st.pts[0], st.pts[0], t.grand); }
+  else rubOut(t.ctx, m, st.pts[0], st.pts[0], t.rand);
 });
 book.addEventListener("pointermove", (e) => {
   if (back && back.id === e.pointerId) {
@@ -306,16 +416,20 @@ book.addEventListener("pointermove", (e) => {
     const now = performance.now(), dist = Math.hypot(x - prev[0], y - prev[1]);
     if (dist < 1.2) continue;
     const speed = dist / Math.max(4, now - tch.t); tch.t = now;
-    const p = [x, y, speed]; tch.st.pts.push(p);
-    segment(tch.ctx, tch.m, prev, p, tch.rand);
-    scratch(speed);
+    const press = penPress(c), p = [x, y, speed, press, penTilt(c)]; tch.st.pts.push(p);
+    const dir = Math.atan2(y - prev[1], x - prev[0]); // how much the line turned since the last bit
+    let turn = tch.dir === undefined ? 0 : Math.abs(dir - tch.dir); if (turn > Math.PI) turn = 2 * Math.PI - turn;
+    tch.dir = dir;
+    if (tch.st.tool === "erase") { rubOut(tch.ctx, tch.m, prev, p, tch.rand); rub(speed, press, turn); continue; }
+    segment(tch.ctx, tch.m, prev, p, tch.rand); segment(tch.gtx, tch.m, prev, p, tch.grand);
+    scratch(speed, press, turn);
   }
 });
 const lift = (e) => { if (back && back.id === e.pointerId) back = null; if (!touches[e.pointerId]) return; delete touches[e.pointerId]; if (!Object.keys(touches).length) hush(); };
 book.addEventListener("pointerup", lift); book.addEventListener("pointercancel", lift);
 
 function sized(leaf) {
-  const c = leaf.querySelector("canvas"), r = c.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  const c = leaf.querySelector("canvas.ink"), r = c.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
   if (r.width && c.width !== Math.round(r.width * dpr)) redraw(leaf);
 }
 function afterTurn() {
@@ -349,7 +463,7 @@ function startBook(startAt) {
   pf.on("changeOrientation", () => setTimeout(afterTurn, 50));
   pf.on("update", () => setTimeout(() => flipEl.querySelectorAll(".leaf").forEach(sized), 50));
   setTimeout(afterTurn, 100);
-  window.__book = { pf, get idx() { return idx; }, openPages }; // for checking from the console
+  window.__book = { pf, get idx() { return idx; }, openPages, sound: () => audio }; // for checking from the console
 }
 addEventListener("resize", () => setTimeout(() => {
   if (pf && isWide() !== wideNow) { const i = at; startBook(isWide() ? N - 1 - Math.max(0, i) : Math.max(0, i)); return; } // turned the tablet: build the book again for one or two pages (the pencil lines are kept)
