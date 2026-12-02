@@ -390,6 +390,9 @@ const END_TRIM = 2; // seconds: stop just before the very end (the shield alread
 const $ = (id) => document.getElementById(id);
 const thumb = (id, q = "hqdefault") => `https://i.ytimg.com/vi/${id}/${q}.jpg`;
 let data = { categories: [] }, player = null, apiReady = false, tick = null;
+/* The YouTube player only has its methods (stopVideo, playVideo...) after onReady. A key pressed
+   before that (red on the TV during the first seconds) must not throw, or the app gets stuck. */
+let playerReady = false, wantVideo = null;
 let volumeNow = 100; // how loud videos play, set from the parents' panel (0-100); read from storage below, once load() can run
 let extraAtStart = 0; // the parents' extra time when this video started: if it drops, a parent ended the turn
 let playingCat = null, playingId = null, locked = false, pending = null, playingTitle = "";
@@ -1102,12 +1105,14 @@ function openVideo(v, c) {
   if (c) storyMode = false;
   if (storyMode) storyCover(); else showCover(`<div class="msg">...</div>`, thumb(v.id));
   if (!apiReady) { pending = [v, c]; return; }
-  if (player) { player.loadVideoById({ videoId: v.id, startSeconds: start }); return; }
+  if (player) { if (playerReady) player.loadVideoById({ videoId: v.id, startSeconds: start }); else wantVideo = { videoId: v.id, startSeconds: start }; return; }
   player = new YT.Player("player", {
     host: "https://www.youtube-nocookie.com",
     videoId: v.id,
     playerVars: { start: Math.floor(start), autoplay: 1, controls: 0, rel: 0, modestbranding: 1, disablekb: 1, fs: 0, iv_load_policy: 3, playsinline: 1, cc_load_policy: 0 },
-    events: { onReady: (e) => { e.target.unMute(); e.target.setVolume(volumeNow); e.target.playVideo(); },
+    events: { onReady: (e) => { playerReady = true; e.target.unMute(); e.target.setVolume(volumeNow);
+        if ($("stage").hidden) { e.target.stopVideo(); wantVideo = null; return; } // went home while it was loading
+        if (wantVideo) { e.target.loadVideoById(wantVideo); wantVideo = null; } else e.target.playVideo(); },
       onStateChange: (e) => { if (window.diag) diag.state(e); onState(e); }, onError: (e) => { if (window.diag) diag.error(e); onErr(e); },
       onPlaybackQualityChange: (e) => { if (window.diag) diag.quality(e); }, onPlaybackRateChange: (e) => { if (window.diag) diag.rate(e); } },
   });
@@ -1476,7 +1481,8 @@ function goHome() {
   if (!$("stage").hidden) logAction("home");
   clearInterval(tick);
   locked = true;
-  if (player) player.stopVideo();
+  wantVideo = null;
+  try { if (player && playerReady) player.stopVideo(); } catch (e) { /* never let this keep the child off the home screen */ }
   $("stage").hidden = true;
   $("home").hidden = false;
   renderGrid();
@@ -1484,13 +1490,13 @@ function goHome() {
 
 $("homeBtn").onclick = goHome;
 $("playBtn").onclick = () => {
-  if (!player || locked) return;
+  if (!player || !playerReady || locked) return;
   if (player.getPlayerState() === YT.PlayerState.PLAYING) { logAction("pause"); pausedCover(); player.pauseVideo(); }
   else { logAction("play"); player.playVideo(); }
 };
 // Start over: the same video from the very beginning.
 $("restartBtn").onclick = () => {
-  if (!player || locked) return;
+  if (!player || !playerReady || locked) return;
   logAction("restart");
   savePos(playingId, 0);
   player.seekTo(0, true); player.playVideo();
