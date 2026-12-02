@@ -13,33 +13,28 @@
    animations. The only thing that happens is that a finger leaves a pencil line
    where it touches, and the line stays (there is no eraser), as on paper.
    Pages: straight lines from the star to the dot, numbered dots to join (as many
-   dots as the TV number class step), and roads for the planes. Pages turn like paper: lift the left
-   edge and pull it over to the right (the right edge goes back), with a paper sound;
+   dots as the TV number class step), and roads for the planes. Pages turn like paper with turn.js (a curl from the corner): lift the
+   bottom-left corner for the next page (bottom-right goes back), with a paper sound;
    the pencil also sounds like a pencil, louder when faster. */
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 html, body { margin: 0; height: 100%; overflow: hidden; touch-action: none; overscroll-behavior: none; }
 body { background: #ddd5c2; font-family: system-ui, sans-serif; color: #2b2b3a; }
-#page { position: fixed; inset: max(2vmin, env(safe-area-inset-top)) 2vmin max(2vmin, env(safe-area-inset-bottom)); background: #f4eedf; border-radius: 3vmin;
-  box-shadow: 0 .6vmin 2vmin rgba(60, 45, 20, .18); display: flex; flex-direction: column; overflow: hidden; }
-.band { align-self: flex-start; display: flex; align-items: center; gap: 1.6vmin; background: #dcd8e2; border-radius: 0 0 0 3vmin; padding: 1.2vmin 3vmin 1.2vmin 2.4vmin; }
+/* The book lies on a desk: the page is narrower than the screen, so a page being turned has room
+   to lift and swing out at the sides instead of being cut off (a page turned in mid-air). */
+#page { position: fixed; inset: max(2vmin, env(safe-area-inset-top)) 2vmin max(2vmin, env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; overflow: visible; }
+.band { align-self: stretch; justify-content: flex-start; border-radius: 0 0 3vmin 3vmin; max-width: max-content; margin-inline-start: auto; display: flex; align-items: center; gap: 1.6vmin; background: #dcd8e2; border-radius: 0 0 0 3vmin; padding: 1.2vmin 3vmin 1.2vmin 2.4vmin; }
 .band .pen { width: 5.4vmin; height: 5.4vmin; border-radius: 1.4vmin; background: #f4eedf; display: grid; place-items: center; }
 .band .pen svg { width: 70%; }
 .band b { font-size: 3vmin; color: #5b576c; font-weight: 600; }
-#book { flex: 1; min-height: 0; position: relative; perspective: 2400px; }
-.leaf { position: absolute; inset: 0; transform-origin: right center; transform-style: preserve-3d; will-change: transform; touch-action: none; }
-.leaf .front, .leaf .back { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
-.leaf .front { background: #f4eedf; }
+#book { flex: none; margin: auto; position: relative; }
+#book::before, #book::after { content: ""; position: absolute; inset: 0; border-radius: .6vmin; background: #e6decb; box-shadow: 0 .4vmin 1.6vmin rgba(60, 45, 20, .22); }
+#book::before { transform: translate(-.5vmin, .5vmin); } #book::after { transform: translate(-1vmin, 1vmin); z-index: -1; } /* the other pages under this one: a little stack */
+.leaf { background: #f4eedf; overflow: hidden; border-radius: .6vmin; box-shadow: 0 .3vmin 1vmin rgba(60, 45, 20, .18); }
+.leaf > svg, .leaf > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 /* soft like paper: no pure white or strong colours, a warm tint, and a faint paper grain */
 .leaf svg { filter: saturate(.72) brightness(.96) sepia(.1); }
-.leaf .grain { position: absolute; inset: 0; pointer-events: none; opacity: .09; mix-blend-mode: multiply; background-image: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%27160%27 height=%27160%27%3E%3Cfilter id=%27n%27%3E%3CfeTurbulence type=%27fractalNoise%27 baseFrequency=%27.9%27 numOctaves=%272%27/%3E%3CfeColorMatrix values=%270 0 0 0 .45 0 0 0 0 .4 0 0 0 0 .3 0 0 0 .9 0%27/%3E%3C/filter%3E%3Crect width=%27160%27 height=%27160%27 filter=%27url(%23n)%27/%3E%3C/svg%3E"); }
-.leaf .back { background: linear-gradient(to left, #ddd4bf, #efe8d6 70%); transform: rotateY(180deg); } /* the back of the page, seen while it turns */
-.leaf svg, .leaf canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.leaf .shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to right, rgba(40, 30, 10, .35), rgba(40, 30, 10, 0) 60%); opacity: 0; }
-.leaf.turning { transition: transform .45s cubic-bezier(.3, .1, .2, 1); }
-.leaf.turning .shade { transition: opacity .45s; }
-/* little turned-up corners at the bottom: where a page is lifted to turn it (a Persian book opens to the right) */
-.leaf .ear { position: absolute; left: 0; bottom: 0; width: 6vmin; height: 6vmin; background: linear-gradient(45deg, #ddd4c0 50%, transparent 50%); pointer-events: none; }
-.leaf .ear.right { left: auto; right: 0; background: linear-gradient(-45deg, #ddd4c0 50%, transparent 50%); }
+.leaf .grain { position: absolute; inset: 0; pointer-events: none; opacity: .2; mix-blend-mode: multiply; background-image: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%27160%27 height=%27160%27%3E%3Cfilter id=%27n%27%3E%3CfeTurbulence type=%27fractalNoise%27 baseFrequency=%27.9%27 numOctaves=%272%27/%3E%3CfeColorMatrix values=%270 0 0 0 .45 0 0 0 0 .4 0 0 0 0 .3 0 0 0 .9 0%27/%3E%3C/filter%3E%3Crect width=%27160%27 height=%27160%27 filter=%27url(%23n)%27/%3E%3C/svg%3E"); }
+.leaf .grain::after { content: ""; position: absolute; inset: 0; opacity: .5; mix-blend-mode: multiply; background-image: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%27420%27 height=%27420%27%3E%3Cfilter id=%27f%27%3E%3CfeTurbulence type=%27fractalNoise%27 baseFrequency=%27.012 .06%27 numOctaves=%273%27 seed=%277%27/%3E%3CfeColorMatrix values=%270 0 0 0 .5 0 0 0 0 .44 0 0 0 0 .33 0 0 0 .55 0%27/%3E%3C/filter%3E%3Crect width=%27420%27 height=%27420%27 filter=%27url(%23f)%27/%3E%3C/svg%3E"); }
 .pageno { position: absolute; bottom: 1.4vmin; left: 50%; transform: translateX(-50%); font-size: 2.4vmin; color: #b9b09d; pointer-events: none; }
 .msg { font-size: 4vmin; text-align: center; margin: 20vh auto; max-width: 80vw; }
 .msg a { color: #2f7fe0; }
@@ -47,6 +42,11 @@ body { background: #ddd5c2; font-family: system-ui, sans-serif; color: #2b2b3a; 
 </head>
 <body>
 <div id="page"><div class="band"><span class="pen"></span><b id="title">کتاب کار نویان</b></div><div id="book"></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+<script>/* turn.js picks touch or mouse once, by whether the browser knows touches at all; desktop browsers do even without a touch screen. With no touch screen, hide that from it so the mouse can curl the pages. */
+if (!navigator.maxTouchPoints && "Touch" in window) { window.__Touch = window.Touch; try { delete window.Touch; } catch (e) {} }</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/turn.js/3/turn.min.js"></script>
+<script>if (window.__Touch && !("Touch" in window)) window.Touch = window.__Touch;</script>
 <script src="auth.js"></script>
 <script>
 (function () {
@@ -58,16 +58,23 @@ const STAR = (x, y, r = 20, fill = "#6f9a6a") => `<path transform="translate(${x
 const img = (name, x, y, w, h) => `<image href="book/${name}.png" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet"/>`;
 document.querySelector(".band .pen").innerHTML = PEN;
 
-// ---- the pages (only drawings) ----
+// ---- the pages (only drawings), upright like the paper book: 640 x 900 ----
+const VW = 640, VH = 900;
+function coverPage() {
+  return { title: "کتاب کار نویان", svg: `<rect x="40" y="40" width="560" height="820" rx="26" fill="#efe2b8"/>
+    <text x="320" y="200" font-size="58" font-weight="800" text-anchor="middle" fill="#4a463e">کتاب کار</text>
+    <text x="320" y="270" font-size="44" font-weight="700" text-anchor="middle" fill="#6f9a6a">نویان</text>
+    ${img("bear", 110, 360, 170, 170)}${img("bunny", 360, 360, 170, 170)}${img("car", 150, 580, 340, 170)}` };
+}
 function linesPage(cars, animals) {
-  const X0 = 100, X1 = 640;
-  let h = `<rect x="20" y="10" width="960" height="600" rx="28" fill="#efe2b8"/><rect x="20" y="10" width="960" height="130" rx="28" fill="#c3d6ab"/>
-    ${animals.map((a, i) => img(a, 70 + i * 175, 18, 120, 116)).join("")}`;
+  const X0 = 70, X1 = 430;
+  let h = `<rect x="20" y="20" width="600" height="860" rx="26" fill="#efe2b8"/><rect x="20" y="20" width="600" height="140" rx="26" fill="#c3d6ab"/>
+    ${animals.slice(0, 4).map((a, i) => img(a, 40 + i * 145, 28, 120, 124)).join("")}`;
   cars.forEach((c, i) => {
-    const y = 210 + i * 108, sx = X0 - 50 + (i % 2) * 30;
-    h += `<rect x="${sx - 10}" y="${y - 38}" width="${X1 - sx + 60}" height="76" rx="10" fill="#faf5e8"/>${STAR(X0, y)}
-      <line x1="${X0 + 26}" y1="${y}" x2="${X1}" y2="${y}" stroke="#bcb3a0" stroke-width="6" stroke-dasharray="16 12" stroke-linecap="round"/>
-      <circle cx="${X1}" cy="${y}" r="12" fill="#6f9a6a"/>${img(c, X1 + 45, y - 52, 210, 104)}`;
+    const y = 235 + i * 125, sx = X0 - 40 + (i % 2) * 24;
+    h += `<rect x="${sx - 8}" y="${y - 36}" width="${X1 - sx + 50}" height="72" rx="10" fill="#faf5e8"/>${STAR(X0, y, 18)}
+      <line x1="${X0 + 24}" y1="${y}" x2="${X1}" y2="${y}" stroke="#bcb3a0" stroke-width="6" stroke-dasharray="14 11" stroke-linecap="round"/>
+      <circle cx="${X1}" cy="${y}" r="11" fill="#6f9a6a"/>${img(c, X1 + 28, y - 50, 160, 100)}`;
   });
   return { title: "خط‌های صاف بکش: از ستاره تا نقطه", svg: h };
 }
@@ -76,72 +83,75 @@ const SHAPES = {
   3: { pts: [[100, 12], [175, 108], [25, 108]], fill: "#f4a259", extra: '<path d="M100 60 L85 108 L115 108Z" fill="#8a4b2a"/>' },
   4: { pts: [[100, 6], [160, 56], [100, 112], [40, 56]], fill: "#e25b5b", extra: '<path d="M100 6V112M40 56H160" stroke="#faf5e8" stroke-width="3"/>' },
   5: { pts: [[50, 112], [50, 55], [100, 10], [150, 55], [150, 112]], fill: "#f6c90e", extra: '<path d="M50 55L100 10L150 55Z" fill="#e25b5b"/><rect x="88" y="78" width="24" height="34" fill="#8a4b2a"/><rect x="60" y="66" width="20" height="18" fill="#9ad0f5"/><rect x="120" y="66" width="20" height="18" fill="#9ad0f5"/>' },
-  6: { pts: [[30, 60], [70, 25], [140, 25], [175, 60], [140, 95], [70, 95]], fill: "#ff8c42", extra: '<path d="M175 60L198 35V85Z" fill="#ff8c42"/><circle cx="62" cy="52" r="6" fill="#2b2b3a"/>' },
+  6: { pts: [[30, 60], [70, 25], [140, 25], [175, 60], [140, 95], [70, 95]], fill: "#ff8c42", extra: '<path d="M175 60L198 35V85Z" fill="#ff8c42"/><circle cx="62" cy="52" r="6" fill="#4a463e"/>' },
   8: { pts: [[20, 66], [70, 66], [70, 42], [130, 42], [130, 66], [180, 66], [158, 104], [42, 104]], fill: "#3b5bdb", extra: '<rect x="70" y="42" width="60" height="24" fill="#faf5e8"/><rect x="82" y="48" width="14" height="10" fill="#9ad0f5"/><rect x="104" y="48" width="14" height="10" fill="#9ad0f5"/><path d="M30 80H170" stroke="#faf5e8" stroke-width="4"/>' },
   10: { pts: [[100, 4], [118, 44], [162, 44], [128, 70], [142, 112], [100, 86], [58, 112], [72, 70], [38, 44], [82, 44]], fill: "#ffd23f", extra: "" },
 };
 function dotsPage(n) {
   const S = SHAPES[n], poly = S.pts.map(([x, y]) => `${x},${y}`).join(" ");
-  const ek = 1.1, ex = 500 - 100 * ek, ey = 40, mk = 2.75, mx = 500 - 100 * mk, my = 232;
+  const ek = 1.2, ex = 320 - 100 * ek, ey = 66, mk = 2.7, mx = 320 - 100 * mk, my = 440;
   // the example at the top, finished, like the book's «نمونه» box
-  let h = `<rect x="330" y="14" width="340" height="180" rx="20" fill="#efe2b8"/><rect x="455" y="4" width="90" height="30" rx="12" fill="#e3c3c4"/>
-    <path transform="translate(500 19)" d="M-14 0Q0-11 14 0Q0 11-14 0Z" fill="#faf5e8"/><circle cx="500" cy="19" r="5" fill="#4a463e"/>
-    <g transform="translate(${ex} ${ey}) scale(${ek})"><polygon points="${poly}" fill="${S.fill}"/>${S.extra}<polygon points="${poly}" fill="none" stroke="#e25b5b" stroke-width="4" stroke-linejoin="round"/></g>
-    <rect x="80" y="205" width="840" height="405" rx="26" fill="#d6e0df"/>
+  let h = `<rect x="150" y="34" width="340" height="230" rx="20" fill="#efe2b8"/><rect x="275" y="22" width="90" height="30" rx="12" fill="#e3c3c4"/>
+    <path transform="translate(320 37)" d="M-14 0Q0-11 14 0Q0 11-14 0Z" fill="#faf5e8"/><circle cx="320" cy="37" r="5" fill="#4a463e"/>
+    <g transform="translate(${ex} ${ey + 20}) scale(${ek})"><polygon points="${poly}" fill="${S.fill}"/>${S.extra}<polygon points="${poly}" fill="none" stroke="#e25b5b" stroke-width="4" stroke-linejoin="round"/></g>
+    <rect x="30" y="300" width="580" height="570" rx="26" fill="#d6e0df"/>
     <g opacity=".22" transform="translate(${mx} ${my}) scale(${mk})"><polygon points="${poly}" fill="${S.fill}"/>${S.extra}</g>`;
   const cx = mx + 100 * mk, cy = my + 60 * mk;
   S.pts.forEach(([x0, y0], i) => {
     const x = mx + x0 * mk, y = my + y0 * mk, dx = x - cx, dy = y - cy, d = Math.hypot(dx, dy) || 1;
-    h += `<circle cx="${x}" cy="${y}" r="13" fill="#4a463e"/><text x="${x + (dx / d) * 38}" y="${y + (dy / d) * 38 + 12}" font-size="34" font-weight="800" text-anchor="middle" fill="#4a463e">${FA(i + 1)}</text>`;
+    h += `<circle cx="${x}" cy="${y}" r="12" fill="#4a463e"/><text x="${x + (dx / d) * 34}" y="${y + (dy / d) * 34 + 11}" font-size="32" font-weight="800" text-anchor="middle" fill="#4a463e">${FA(i + 1)}</text>`;
   });
   return { title: "نقطه‌ها را به ترتیب وصل کن: ۱، ۲، ۳…", svg: h };
 }
 function pathPage(roads) {
-  let h = `<rect x="20" y="10" width="960" height="600" rx="28" fill="#d6e0df"/>${img("sun", 455, 14, 90, 90)}`;
+  let h = `<rect x="20" y="20" width="600" height="860" rx="26" fill="#d6e0df"/>${img("sun", 500, 30, 100, 100)}`;
   roads.forEach(([d, sx, sy, ex, ey]) => {
-    h += `<path d="${d}" stroke="#ddd6c6" stroke-width="78" fill="none" stroke-linecap="round"/><path d="${d}" stroke="#faf5e8" stroke-width="66" fill="none" stroke-linecap="round"/>
-      <path d="${d}" stroke="#bcb3a0" stroke-width="6" stroke-dasharray="16 12" fill="none"/>${img("plane", sx - 95, sy - 45, 130, 70)}${img("cloud", ex - 30, ey - 55, 120, 84)}`;
+    h += `<path d="${d}" stroke="#ddd6c6" stroke-width="70" fill="none" stroke-linecap="round"/><path d="${d}" stroke="#faf5e8" stroke-width="58" fill="none" stroke-linecap="round"/>
+      <path d="${d}" stroke="#bcb3a0" stroke-width="5" stroke-dasharray="14 11" fill="none"/>${img("plane", sx - 80, sy - 40, 110, 60)}${img("cloud", ex - 30, ey - 50, 100, 70)}`;
   });
   return { title: "مسیر هواپیما را تا ابر دنبال کن", svg: h };
 }
-const ROADS_A = [["M120 140 C 320 30, 600 250, 860 130", 120, 140, 860, 130], ["M120 330 C 260 450, 420 210, 560 330 S 780 440, 860 320", 120, 330, 860, 320], ["M120 520 C 300 430, 400 600, 560 520 S 760 430, 860 530", 120, 520, 860, 530]];
-const ROADS_B = [["M120 150 Q 300 40 480 150 T 860 150", 120, 150, 860, 150], ["M120 330 L 860 330", 120, 330, 860, 330], ["M120 520 Q 300 420 490 520 T 860 520", 120, 520, 860, 520]];
+const ROADS_A = [["M110 200 C 230 110, 380 290, 520 190", 110, 200, 520, 190], ["M110 390 C 200 480, 300 300, 400 390 S 500 470, 520 380", 110, 390, 520, 380],
+  ["M110 580 C 220 500, 300 660, 410 580 S 500 510, 520 590", 110, 580, 520, 590], ["M110 770 Q 210 690 315 770 T 520 770", 110, 770, 520, 770]];
+const ROADS_B = [["M110 200 L 520 200", 110, 200, 520, 200], ["M110 390 Q 315 300 520 390", 110, 390, 520, 390],
+  ["M110 580 Q 210 500 315 580 T 520 580", 110, 580, 520, 580], ["M110 770 L 520 770", 110, 770, 520, 770]];
 
 let step = 1;
 function pages() {
   const dotsN = step <= 2 ? [3, 4, 5] : step <= 4 ? [4, 5, 6] : [5, 8, 10];
   return [
-    linesPage(["car", "bus", "fire", "redcar"], ["bunny", "cat", "kitty", "pig", "bear"]),
+    linesPage(["car", "bus", "fire", "redcar", "car2"], ["bunny", "cat", "kitty", "pig", "bear"]),
     dotsPage(dotsN[0]),
     pathPage(ROADS_B),
     dotsPage(dotsN[1]),
-    linesPage(["redcar", "car2", "bus", "car"], ["bear", "pig", "bunny", "kitty", "cat"]),
+    linesPage(["redcar", "car2", "bus", "car", "fire"], ["bear", "pig", "bunny", "kitty", "cat"]),
     pathPage(ROADS_A),
     dotsPage(dotsN[2]),
   ];
 }
 
 // ---- the pencil: a finger leaves a grainy graphite line that stays ----
-// Lines are kept per page in the page's own units (1000 x 620), with a seed, so a
+// Lines are kept per page in the page's own units (VW x VH), with a seed, so a
 // page looks the same each time it is drawn again (after turning back, or a resize).
-const ink = {}; // page number -> [{ seed, pts: [[x, y, speed], …] }]
-let list = [], at = 0;
+const ink = {}; // page key -> [{ seed, pts: [[x, y, speed], …] }]
+let list = [], at = 0, N = 0; // N: pages in the book (the worksheets and a cover)
 const LEAD = [74, 70, 64]; // graphite colour, warm and not black
 
-const setTitle = () => { document.getElementById("title").textContent = list[at].title; };
+const setTitle = () => { document.getElementById("title").textContent = (list[at] || coverPage()).title; };
+// turn.js numbers pages 1..N from left to right; a Persian book goes the other way, so our page i is its page N-1-i, and its last page is the cover.
+const ourIndex = (k) => (k >= N ? -1 : N - 1 - k);
 function rng(seed) { let s = seed >>> 0 || 1; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
-function makeLeaf(i) {
-  const p = list[i], leaf = document.createElement("div");
+function makeLeaf(k) {
+  const i = ourIndex(k), p = i < 0 ? coverPage() : list[i], leaf = document.createElement("div");
   leaf.className = "leaf";
-  leaf.innerHTML = `<div class="front"><svg viewBox="0 0 1000 620" preserveAspectRatio="xMidYMid meet">${p.svg}</svg><canvas></canvas><div class="grain"></div><div class="ear"></div><div class="ear right"></div><div class="pageno">${FA(i + 1)} / ${FA(list.length)}</div><div class="shade"></div></div><div class="back"></div>`;
-  leaf.dataset.page = i;
-  requestAnimationFrame(() => redraw(leaf));
+  leaf.innerHTML = `<svg viewBox="0 0 ${VW} ${VH}" preserveAspectRatio="xMidYMid meet">${p.svg}</svg><canvas></canvas><div class="grain"></div>${i < 0 ? "" : `<div class="pageno">${FA(i + 1)}</div>`}`;
+  leaf.dataset.page = k; // turn.js's page number; the ink is kept under it
   return leaf;
 }
 // From page units to canvas pixels (the drawing keeps its proportions inside the leaf).
 function mapper(leaf) {
   const c = leaf.querySelector("canvas"), r = c.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
-  const k = Math.min(r.width / 1000, r.height / 620), ox = (r.width - 1000 * k) / 2, oy = (r.height - 620 * k) / 2;
+  const k = Math.min(r.width / VW, r.height / VH), ox = (r.width - VW * k) / 2, oy = (r.height - VH * k) / 2;
   return { k: k * dpr, x: (x) => (ox + x * k) * dpr, y: (y) => (oy + y * k) * dpr, from: (cx, cy) => [(cx - r.left - ox) / k, (cy - r.top - oy) / k] };
 }
 function redraw(leaf) {
@@ -208,25 +218,52 @@ function rustle() { // a page turning: a soft paper swish
   src.connect(f); f.connect(g); g.connect(ac.destination); src.start();
 }
 
-// ---- touching the page: draw, or (from the left or right edge) lift the page and turn it ----
-const EDGE = 0.06; // the outer 6% at each side lifts the page
-const touches = {}; // pointerId -> what this finger is doing
+// ---- touching the page: draw, except at the corners, where turn.js lifts the page ----
+// turn.js (3rd release, www.turnjs.com, personal non-commercial use) curls the page from a
+// corner like real paper. Pages are given to it in reverse order and it opens on the last
+// one, so lifting the LEFT corner turns to our next page, as in a Persian book.
+const CORNER = 150; // px from a corner where a finger lifts the page instead of drawing
+const EDGE = 0.1; // and a swipe that starts in the outer 10% at either side also turns the page (any finger, or a mouse)
+const touches = {}; // pointerId -> the line being drawn
+let flip = null;
+const leafAt = (x, y) => { const el = document.elementFromPoint(x, y); return el && el.closest(".leaf"); };
+function inCorner(e) {
+  const r = book.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  return (x < CORNER || x > r.width - CORNER) && (y < CORNER || y > r.height - CORNER);
+}
+let swipe = null; // a swipe from the side edge: { id, x, dir }
 book.addEventListener("pointerdown", (e) => {
-  e.preventDefault();
-  const leaf = book.querySelector(".leaf:last-child"); if (!leaf || book.querySelector(".turning")) return;
-  try { book.setPointerCapture(e.pointerId); } catch (err) {}
-  pencilSound();
+  if (flip && flip.turn("animating")) return;
   const r = book.getBoundingClientRect(), fx = (e.clientX - r.left) / r.width;
-  if (Object.keys(touches).length === 0 && (fx < EDGE || fx > 1 - EDGE)) return startTurn(e, fx < EDGE ? 1 : -1, r);
+  if (fx < EDGE || fx > 1 - EDGE) { // the side edges turn pages (left: next, as in a Persian book; right: back)
+    if (inCorner(e) && (e.pointerType === "touch" || !$.isTouch)) return; // on a corner turn.js curls the page itself (a finger, or the mouse on a computer)
+    swipe = { id: e.pointerId, x: e.clientX, dir: fx < EDGE ? 1 : -1 };
+    e.preventDefault(); try { book.setPointerCapture(e.pointerId); } catch (err) {}
+    return;
+  }
+  if (inCorner(e)) return; // turn.js has this touch
+  const leaf = leafAt(e.clientX, e.clientY); if (!leaf || !flip.turn("view").includes(+leaf.dataset.page)) return; // only the open pages
+  sized(leaf); // turn.js takes far pages out of the page; a page put back may still have an empty canvas
+  e.preventDefault(); try { book.setPointerCapture(e.pointerId); } catch (err) {}
+  pencilSound();
   const m = mapper(leaf), [x, y] = m.from(e.clientX, e.clientY), page = +leaf.dataset.page;
   const st = { seed: (Math.random() * 1e9) | 0, pts: [[x, y, 0]] };
   (ink[page] = ink[page] || []).push(st);
-  touches[e.pointerId] = { kind: "draw", st, leaf, m, ctx: leaf.querySelector("canvas").getContext("2d"), rand: rng(st.seed), t: performance.now() };
-  segment(touches[e.pointerId].ctx, m, st.pts[0], st.pts[0], touches[e.pointerId].rand);
+  const t = touches[e.pointerId] = { st, m, ctx: leaf.querySelector("canvas").getContext("2d"), rand: rng(st.seed), t: performance.now() };
+  segment(t.ctx, m, st.pts[0], st.pts[0], t.rand);
 });
 book.addEventListener("pointermove", (e) => {
+  if (swipe && swipe.id === e.pointerId) {
+    const dx = (e.clientX - swipe.x) * swipe.dir; // the left edge pulled right, or the right edge pulled left
+    if (dx > 40 && flip && !flip.turn("animating")) {
+      const view = flip.turn("view").filter(Boolean);
+      if (swipe.dir === 1 && Math.min(...view) > 1) flip.turn("previous"); // reversed order: "previous" is our next page
+      if (swipe.dir === -1 && Math.max(...view) < N) flip.turn("next");
+      swipe = null;
+    }
+    return;
+  }
   const tch = touches[e.pointerId]; if (!tch) return;
-  if (tch.kind === "turn") return moveTurn(tch, e);
   const all = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
   for (const c of (all.length ? all : [e])) {
     const [x, y] = tch.m.from(c.clientX, c.clientY), prev = tch.st.pts[tch.st.pts.length - 1];
@@ -238,50 +275,47 @@ book.addEventListener("pointermove", (e) => {
     scratch(speed);
   }
 });
-const lift = (e) => {
-  const tch = touches[e.pointerId]; if (!tch) return;
-  delete touches[e.pointerId];
-  if (tch.kind === "turn") return endTurn(tch);
-  if (!Object.values(touches).some((t) => t.kind === "draw")) hush();
-};
+const lift = (e) => { if (swipe && swipe.id === e.pointerId) swipe = null; if (!touches[e.pointerId]) return; delete touches[e.pointerId]; if (!Object.keys(touches).length) hush(); };
 book.addEventListener("pointerup", lift); book.addEventListener("pointercancel", lift);
+// A finger that starts drawing must not also start a page curl.
+book.addEventListener("touchstart", (e) => { const t = e.touches[0]; if (t && !inCorner(t)) e.stopPropagation(); }, true);
 
-// dir 1: the next page (lift the left edge, it turns over to the right); dir -1: back to the page before.
-function startTurn(e, dir, r) {
-  const to = at + dir;
-  if (to < 0 || to >= list.length) return;
-  const top = book.querySelector(".leaf:last-child");
-  let moving, under;
-  if (dir === 1) { under = makeLeaf(to); book.insertBefore(under, top); moving = top; }
-  else { moving = makeLeaf(to); moving.style.transform = "rotateY(180deg)"; book.appendChild(moving); under = top; }
-  touches[e.pointerId] = { kind: "turn", dir, to, moving, under, x0: e.clientX, w: r.width, p: dir === 1 ? 0 : 1 };
+function sized(leaf) {
+  const c = leaf.querySelector("canvas"), r = c.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  if (r.width && c.width !== Math.round(r.width * dpr)) redraw(leaf);
 }
-function moveTurn(t, e) {
-  const dx = (e.clientX - t.x0) / t.w;
-  t.p = t.dir === 1 ? Math.max(0, Math.min(1, dx * 1.15)) : Math.max(0, Math.min(1, 1 + dx * 1.15));
-  t.moving.style.transform = `rotateY(${t.p * 180}deg)`;
-  t.moving.querySelector(".shade").style.opacity = Math.min(1, t.p * 1.6);
-  if (t.under.querySelector(".shade")) t.under.querySelector(".shade").style.opacity = 0;
+// An open book of two upright pages when the screen lies wide (like turnjs.com), one page when it stands up.
+function bookSize() {
+  const area = document.getElementById("page"), band = area.querySelector(".band");
+  const W = area.clientWidth, H = area.clientHeight - band.offsetHeight - 44, wide = W > H * 1.05;
+  const pw = Math.floor(Math.min(W * (wide ? 0.47 : 0.9), H * VW / VH));
+  return [wide ? pw * 2 : pw, Math.floor(pw * VH / VW), wide ? "double" : "single"];
 }
-function endTurn(t) {
-  const done = t.dir === 1 ? t.p > 0.3 : t.p < 0.7;
-  t.moving.classList.add("turning");
-  const end = t.dir === 1 ? (done ? 1 : 0) : (done ? 0 : 1);
-  t.moving.style.transform = `rotateY(${end * 180}deg)`;
-  t.moving.querySelector(".shade").style.opacity = end ? 1 : 0;
-  if (done) rustle();
-  setTimeout(() => {
-    t.moving.classList.remove("turning");
-    if (done) { at = t.to; setTitle(); if (t.dir === 1) t.moving.remove(); else { t.under.remove(); t.moving.style.transform = ""; } }
-    else { if (t.dir === 1) { t.under.remove(); t.moving.style.transform = ""; } else t.moving.remove(); }
-  }, 480);
+function startBook() {
+  N = list.length + 1; // the worksheets and a cover (turn.js's last page)
+  for (let k = 1; k <= N; k++) book.appendChild(makeLeaf(k));
+  const [w, h, display] = bookSize(); book.style.width = w + "px"; book.style.height = h + "px";
+  flip = $(book).turn({ display, width: w, height: h, page: N - 1, gradients: true, acceleration: true, duration: 800 });
+  flip.bind("turning", () => { pencilSound(); rustle(); hush(); });
+  flip.bind("turned", () => { // the title of the page read first: the right one in an open book
+    const view = flip.turn("view").filter(Boolean); at = ourIndex(Math.max(...view)); setTitle();
+    book.querySelectorAll(".leaf").forEach(sized);
+  });
+  at = 0; setTitle();
+  setTimeout(() => book.querySelectorAll(".leaf").forEach(sized), 50);
 }
-addEventListener("resize", () => book.querySelectorAll(".leaf").forEach(redraw));
+addEventListener("resize", () => {
+  if (!flip) return;
+  const [w, h, display] = bookSize(); book.style.width = w + "px"; book.style.height = h + "px";
+  if (flip.data().display !== display) flip.turn("display", display);
+  flip.turn("size", w, h);
+  setTimeout(() => book.querySelectorAll(".leaf").forEach(redraw), 50);
+});
 
 async function boot() {
   if (NT.base && !NT.token()) { document.getElementById("page").innerHTML = '<p class="msg">اول با این تبلت وارد حساب خانواده شوید: <a href="account.html">ورود</a></p>'; return; }
   if (NT.base) { const r = await NT.call("/class"); if (r.ok && r.body && r.body.step) step = r.body.step; }
-  list = pages(); at = 0; book.appendChild(makeLeaf(0)); setTitle();
+  list = pages(); startBook();
 }
 boot();
 })();
