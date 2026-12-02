@@ -171,16 +171,139 @@ const ROADS_A = [["M110 200 C 230 110, 380 290, 520 190", 110, 200, 520, 190], [
 const ROADS_B = [["M110 200 L 520 200", 110, 200, 520, 200], ["M110 390 Q 315 300 520 390", 110, 390, 520, 390],
   ["M110 580 Q 210 500 315 580 T 520 580", 110, 580, 520, 580], ["M110 770 L 520 770", 110, 770, 520, 770]];
 
+// ---- coloring: one of Noyan's toys with 2 to 4 of its colours taken out, to put back with coloured pencils ----
+// The toy's pixels are grouped into about 7 colours (k-means in Lab, so the groups match what the eye
+// sees); of the clear colours that cover enough of the toy, 2 to 4 are made white like a colouring book
+// (a faint trace of the toy's shading stays, and a soft outline goes round them), and those colours
+// become the coloured pencils in the pencil case. A small picture of the whole toy shows the colours.
+const COLORING = []; // [{ name, url (the toy with colours taken out), colors: ["#rrggbb", …] }]
+function toLab(r, g, b) {
+  const f = (v) => { v /= 255; return v > 0.04045 ? ((v + 0.055) / 1.055) ** 2.4 : v / 12.92; };
+  const R = f(r), G = f(g), B = f(b);
+  const x = (R * 0.4124 + G * 0.3576 + B * 0.1805) / 0.95047, y = R * 0.2126 + G * 0.7152 + B * 0.0722, z = (R * 0.0193 + G * 0.1192 + B * 0.9505) / 1.08883;
+  const h = (t) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
+  return [116 * h(y) - 16, 500 * (h(x) - h(y)), 200 * (h(y) - h(z))];
+}
+const hex = (c) => "#" + c.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("");
+function makeColoring(src, n, seed) {
+  return new Promise((done) => {
+    const im = new Image();
+    im.onerror = () => done(null);
+    im.onload = () => {
+      const S = 800, k0 = S / Math.max(im.naturalWidth, im.naturalHeight); // small pictures are enlarged too, so the outline is smooth
+      const W = Math.max(1, Math.round(im.naturalWidth * k0)), H = Math.max(1, Math.round(im.naturalHeight * k0));
+      const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+      const cx = cv.getContext("2d", { willReadFrequently: true }); cx.drawImage(im, 0, 0, W, H);
+      const px = cx.getImageData(0, 0, W, H), d = px.data, N = W * H, lab = new Float32Array(N * 3), solid = [];
+      for (let i = 0; i < N; i++) if (d[i * 4 + 3] > 128) { const L = toLab(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]); lab.set(L, i * 3); solid.push(i); }
+      if (solid.length < 500) return done(null);
+      // k-means (k-means++ start) on a sample of the toy's pixels
+      const rand = rng(seed), K = 7, sample = [];
+      for (let j = 0; j < Math.min(6000, solid.length); j++) sample.push(solid[Math.floor(rand() * solid.length)]);
+      const dist = (i, c) => { const a = lab[i * 3] - c[0], b = lab[i * 3 + 1] - c[1], e = lab[i * 3 + 2] - c[2]; return a * a + b * b + e * e; };
+      const cent = [Array.from(lab.subarray(sample[0] * 3, sample[0] * 3 + 3))];
+      while (cent.length < K) {
+        const dd = sample.map((i) => Math.min(...cent.map((c) => dist(i, c)))), tot = dd.reduce((a, b) => a + b, 0);
+        let r = rand() * tot, j = 0; while (j < dd.length - 1 && (r -= dd[j]) > 0) j++;
+        cent.push(Array.from(lab.subarray(sample[j] * 3, sample[j] * 3 + 3)));
+      }
+      const near = (i) => { let best = 0, bd = Infinity; for (let c = 0; c < K; c++) { const v = dist(i, cent[c]); if (v < bd) { bd = v; best = c; } } return best; };
+      for (let it = 0; it < 12; it++) {
+        const sum = cent.map(() => [0, 0, 0, 0]);
+        for (const i of sample) { const c = near(i), t = sum[c]; t[0] += lab[i * 3]; t[1] += lab[i * 3 + 1]; t[2] += lab[i * 3 + 2]; t[3]++; }
+        sum.forEach((t, c) => { if (t[3]) cent[c] = [t[0] / t[3], t[1] / t[3], t[2] / t[3]]; });
+      }
+      // every pixel to its colour, then smoothed twice (a 3x3 majority), so the regions have clean edges
+      let lbl = new Int8Array(N).fill(-1);
+      for (const i of solid) lbl[i] = near(i);
+      for (let pass = 0; pass < 2; pass++) {
+        const out = lbl.slice(), cnt = new Int16Array(K);
+        for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+          const i = y * W + x; if (lbl[i] < 0) continue;
+          cnt.fill(0); for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const l = lbl[i + dy * W + dx]; if (l >= 0) cnt[l]++; }
+          let best = lbl[i]; for (let c = 0; c < K; c++) if (cnt[c] > cnt[best]) best = c;
+          out[i] = best;
+        }
+        lbl = out;
+      }
+      // the colours to take out: clear (not grey, black or white), each at least 3% of the toy, not alike
+      const area = new Array(K).fill(0), rgb = cent.map(() => [0, 0, 0]);
+      for (const i of solid) { const c = lbl[i]; area[c]++; rgb[c][0] += d[i * 4]; rgb[c][1] += d[i * 4 + 1]; rgb[c][2] += d[i * 4 + 2]; }
+      const cand = cent.map((c, j) => ({ j, L: c[0], chroma: Math.hypot(c[1], c[2]), share: area[j] / solid.length, lab: c }))
+        .filter((c) => c.share >= 0.03 && c.chroma >= 15 && c.L > 20 && c.L < 93).sort((a, b) => b.share - a.share);
+      const pick = [];
+      for (const c of cand) if (pick.length < n && pick.every((p) => Math.hypot(p.lab[0] - c.lab[0], p.lab[1] - c.lab[1], p.lab[2] - c.lab[2]) > 22)) pick.push(c);
+      if (!pick.length) return done(null);
+      const out = new Uint8Array(K); pick.forEach((p) => { out[p.j] = 1; });
+      // the in-between pixels at the edge of a taken-out colour (a blend of it and its neighbour) go with it,
+      // two pixels deep, so no fringe of the old colour is left along the outline
+      for (let pass = 0; pass < 2; pass++) {
+        const grow = [];
+        for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+          const i = y * W + x, l = lbl[i]; if (l < 0 || out[l]) continue;
+          for (const j of [i + 1, i - 1, i + W, i - W]) {
+            const m = lbl[j]; if (m < 0 || !out[m]) continue;
+            if (dist(i, cent[m]) < 1600 && dist(i, cent[m]) < dist(i, cent[l]) * 3) { grow.push([i, m]); break; }
+          }
+        }
+        for (const [i, m] of grow) lbl[i] = m;
+      }
+      // white like a colouring book, with a faint trace of the shading
+      for (const i of solid) if (out[lbl[i]]) { const v = 252 - (100 - lab[i * 3]) * 0.22; d[i * 4] = v; d[i * 4 + 1] = v - 1; d[i * 4 + 2] = v - 5; }
+      // the outline: where a whitened region meets another colour or the paper, two pixels wide
+      const edge = new Uint8Array(N);
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const i = y * W + x, l = lbl[i]; if (l < 0 || !out[l]) continue;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const X = x + dx, Y = y + dy, m = X < 0 || Y < 0 || X >= W || Y >= H ? -1 : lbl[Y * W + X];
+          if (m !== l) { edge[i] = 1; if (m >= 0) edge[Y * W + X] = 1; }
+        }
+      }
+      // drawn soft: each pixel takes the outline's colour as much as its 3x3 neighbourhood is outline, so it is smooth, not blocky
+      for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+        const i = y * W + x; let e = 0;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) e += edge[i + dy * W + dx];
+        if (!e) continue;
+        const a = Math.min(1, e / 4.5), keep = d[i * 4 + 3] / 255;
+        for (const [j, v] of [[0, 92], [1, 86], [2, 78]]) d[i * 4 + j] = d[i * 4 + j] * keep * (1 - a) + v * a + 250 * (1 - keep) * (1 - a);
+        d[i * 4 + 3] = Math.max(d[i * 4 + 3], a * 255);
+      }
+      cx.putImageData(px, 0, 0);
+      done({ url: cv.toDataURL("image/png"), colors: pick.map((p) => hex(rgb[p.j].map((v) => v / area[p.j]))) });
+    };
+    im.src = src;
+  });
+}
+async function makeColorings() {
+  const toys = ["firetruck", "policecar", "bus", "skye", "chase", "racecar", "robot", "jeep", "monstertruck", "redcar"].filter((t) => TOY[t] && CUT[t]);
+  const names = toys.length >= 2 ? toys : ["fire", "bus", "redcar", "car2"]; // the drawn pictures when the cupboard has no cut-outs
+  const want = step <= 2 ? [2, 3] : step <= 4 ? [3, 4] : [3, 4]; // how many colours to put back: 2 to 4
+  for (const name of names) {
+    if (COLORING.length >= 2) break;
+    const c = await makeColoring(TOY[name] || `book/${name}.png`, want[COLORING.length], 7 + COLORING.length);
+    if (c) COLORING.push({ name, ...c });
+  }
+}
+function colorPage(c) {
+  const dots = c.colors.map((col, i) => `<circle cx="${320 + (i - (c.colors.length - 1) / 2) * 46}" cy="244" r="15" fill="${col}" stroke="#faf5e8" stroke-width="4"/>`).join("");
+  return { title: "رنگ کن: رنگ‌هایش را برگردان", colors: c.colors, svg: `<rect x="20" y="20" width="600" height="860" rx="26" fill="#efe2b8"/>
+    <rect x="200" y="34" width="240" height="230" rx="20" fill="#faf5e8"/>${img(c.name, 220, 44, 200, 180)}${dots}
+    <rect x="40" y="290" width="560" height="570" rx="22" fill="#fffdf8"/>
+    <image href="${c.url}" x="60" y="310" width="520" height="530" preserveAspectRatio="xMidYMid meet"/>` };
+}
+
 let step = 1;
 function pages() {
   const dotsN = step <= 2 ? [3, 4, 5] : step <= 4 ? [4, 5, 6] : [5, 8, 10];
   return [
     linesPage(toyOr(["firetruck", "bus", "policecar", "redcar", "jeep"], ["car", "bus", "fire", "redcar", "car2"]), toyOr(["chase", "skye", "robot", "toolstruck"], ["bunny", "cat", "kitty", "pig"])),
+    ...(COLORING[0] ? [colorPage(COLORING[0])] : []),
     dotsPage(dotsN[0]),
     pathPage(ROADS_B, toyOr(["racecar", "jeep", "policecar", "monstertruck"], ["car", "redcar", "car2", "bus"])),
     dotsPage(dotsN[1]),
     linesPage(toyOr(["racecar", "motorbike", "whitesuv", "monstertruck", "toolstruck"], ["redcar", "car2", "bus", "car", "fire"]), toyOr(["skye", "robot", "chase", "jeep"], ["bear", "pig", "bunny", "kitty"])),
     pathPage(ROADS_A),
+    ...(COLORING[1] ? [colorPage(COLORING[1])] : []),
     dotsPage(dotsN[2]),
   ];
 }
@@ -217,30 +340,31 @@ function redraw(leaf) {
   (ink[leaf.dataset.page] || []).forEach((st) => { // in order: lines, and the eraser rubbing over them
     const draw = st.tool === "erase" ? rubOut : segment, pts = st.pts;
     let rand = rng(st.seed);
-    for (let j = 1; j < pts.length; j++) draw(ctx, m, pts[j - 1], pts[j], rand);
-    if (pts.length === 1) draw(ctx, m, pts[0], pts[0], rand);
+    for (let j = 1; j < pts.length; j++) draw(ctx, m, pts[j - 1], pts[j], rand, st.col);
+    if (pts.length === 1) draw(ctx, m, pts[0], pts[0], rand, st.col);
     if (st.tool === "erase") return;
     rand = rng(st.seed); // the faint trace of the same line
-    for (let j = 1; j < pts.length; j++) segment(gtx, m, pts[j - 1], pts[j], rand);
-    if (pts.length === 1) segment(gtx, m, pts[0], pts[0], rand);
+    for (let j = 1; j < pts.length; j++) segment(gtx, m, pts[j - 1], pts[j], rand, st.col);
+    if (pts.length === 1) segment(gtx, m, pts[0], pts[0], rand, st.col);
   });
 }
 // One piece of line: a soft core and many tiny grains of graphite around it, like a soft pencil on paper.
 // Points are [x, y, speed, pressure, tilt]: pressed harder, the line is darker and a little wider;
 // the Apple Pencil held on its side (tilt) gives a wide, light shading line, as a real pencil does.
-function segment(ctx, m, a, b, rand) {
+// A coloured pencil (col given) draws the same way in its colour, a little wider: a coloured lead is softer.
+function segment(ctx, m, a, b, rand, col) {
   const x0 = m.x(a[0]), y0 = m.y(a[1]), x1 = m.x(b[0]), y1 = m.y(b[1]);
-  const press = b[3] ?? 0.5, tilt = b[4] || 0;
-  const w = m.k * (7.5 - Math.min(2.5, b[2] * 1.6)) * (0.75 + press * 0.5) * (1 + tilt * 2.2); // a little thinner when fast
+  const press = b[3] ?? 0.5, tilt = b[4] || 0, C = col || LEAD;
+  const w = m.k * (7.5 - Math.min(2.5, b[2] * 1.6)) * (0.75 + press * 0.5) * (1 + tilt * 2.2) * (col ? 1.35 : 1); // a little thinner when fast
   const dark = (0.55 + press * 0.9) * (1 - tilt * 0.55);
   const d = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.ceil(d / (w * 0.18)));
-  ctx.strokeStyle = `rgba(${LEAD},${0.32 * dark})`; ctx.lineWidth = w * 0.7; ctx.lineCap = "round";
+  ctx.strokeStyle = `rgba(${C},${(col ? 0.42 : 0.32) * dark})`; ctx.lineWidth = w * 0.7; ctx.lineCap = "round";
   ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1 + 0.01, y1); ctx.stroke();
   for (let i = 0; i <= n; i++) {
     const t = i / n, cx = x0 + (x1 - x0) * t, cy = y0 + (y1 - y0) * t;
     for (let g = 0; g < 5; g++) {
       const ang = rand() * Math.PI * 2, rr = (rand() + rand() - 1) * w * 0.55;
-      ctx.fillStyle = `rgba(${LEAD},${(0.18 + rand() * 0.42) * dark})`;
+      ctx.fillStyle = `rgba(${C},${(0.18 + rand() * 0.42) * dark})`;
       const s = m.k * (0.5 + rand() * 0.9);
       ctx.fillRect(cx + Math.cos(ang) * rr, cy + Math.sin(ang) * rr, s, s);
     }
@@ -566,11 +690,26 @@ function pageScale() { // screen pixels per page unit, from an open page
 function showNib(x, y, tool, press = 0.5) {
   const k = pageScale(), d = Math.round(tool === "erase" ? ERASER * k : Math.max(5, 7.5 * k * (0.75 + press * 0.5)));
   nib.className = tool; nib.style.width = nib.style.height = d + "px";
+  nib.style.background = tool === "pen" && hand[0] === "#" ? hand + "b0" : ""; // a coloured pencil: the dot in its colour
   nib.style.transform = `translate3d(${x - d / 2}px, ${y - d / 2}px, 0)`; nib.style.display = "block";
   clearTimeout(nibHide);
 }
 const hideNib = (later = 0) => { clearTimeout(nibHide); nibHide = setTimeout(() => { nib.style.display = "none"; }, later); };
 const toolBox = document.getElementById("tools");
+// Coloured pencils: the pencil case holds one for each colour the open page (or pages) asks for,
+// drawn like the pencil with its body in that colour.
+function colorPencil(c) {
+  return `<button data-t="${c}" aria-label="مداد رنگی"><svg viewBox="0 0 130 40"><path d="M2 20 L16 15 L16 25 Z" fill="${c}"/><path d="M16 15 L34 9 L34 31 L16 25 Z" fill="#e8c9a0"/><path d="M16 15 L34 9 L34 20 Z" fill="#f1d9b8"/><path d="M2 20 L9 17.5 L9 22.5 Z" fill="${c}" opacity=".85"/>
+    <rect x="34" y="9" width="94" height="22" rx="3" fill="${c}"/><rect x="34" y="9" width="94" height="7" rx="3" fill="#fff" opacity=".28"/><rect x="34" y="24" width="94" height="7" rx="3" fill="#000" opacity=".16"/></svg></button>`;
+}
+function setColors(cols) {
+  const now = [...toolBox.querySelectorAll("button[data-t^='#']")].map((b) => b.dataset.t).join();
+  if (now === cols.join()) return;
+  toolBox.querySelectorAll("button[data-t^='#']").forEach((b) => b.remove());
+  toolBox.insertAdjacentHTML("beforeend", cols.map(colorPencil).join(""));
+  if (hand[0] === "#" && !cols.includes(hand)) hand = "pen"; // the page with that colour was turned away
+  toolBox.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x.dataset.t === hand));
+}
 toolBox.addEventListener("pointerdown", (e) => {
   const b = e.target.closest("button"); e.preventDefault(); e.stopPropagation(); if (!b) return;
   hand = b.dataset.t; toolBox.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
@@ -582,16 +721,17 @@ book.addEventListener("pointerdown", (e) => {
   const leaf = leafAt(e.clientX, e.clientY); if (!leaf || !openPages().includes(+leaf.dataset.page)) return; // only the open pages
   sized(leaf);
   e.preventDefault(); try { book.setPointerCapture(e.pointerId); } catch (err) {}
-  const tool = (e.buttons & 32) ? "erase" : hand; // a pen's own eraser end (Surface and others) erases too
+  const tool = (e.buttons & 32) || hand === "erase" ? "erase" : "pen"; // a pen's own eraser end (Surface and others) erases too
+  const col = tool === "pen" && hand[0] === "#" ? [1, 3, 5].map((j) => parseInt(hand.slice(j, j + 2), 16)) : undefined; // a coloured pencil
   const press = penPress(e), tilt = penTilt(e);
   if (tool === "pen") { if (VOICE) voiceTouch(); else tap(press); }
   const m = mapper(leaf), [x, y] = m.from(e.clientX, e.clientY), page = +leaf.dataset.page;
-  const st = { seed: (Math.random() * 1e9) | 0, tool, pts: [[x, y, 0, press, tilt]] };
+  const st = { seed: (Math.random() * 1e9) | 0, tool, col, pts: [[x, y, 0, press, tilt]] };
   (ink[page] = ink[page] || []).push(st);
   const t = touches[e.pointerId] = { st, m, ctx: leaf.querySelector("canvas.ink").getContext("2d"), gtx: leaf.querySelector("canvas.ghost").getContext("2d"),
     rand: rng(st.seed), grand: rng(st.seed), trail: [[e.timeStamp, 0]], len: 0 };
   showNib(e.clientX, e.clientY, tool, press);
-  if (tool === "pen") { segment(t.ctx, m, st.pts[0], st.pts[0], t.rand); segment(t.gtx, m, st.pts[0], st.pts[0], t.grand); }
+  if (tool === "pen") { segment(t.ctx, m, st.pts[0], st.pts[0], t.rand, col); segment(t.gtx, m, st.pts[0], st.pts[0], t.grand, col); }
   else rubOut(t.ctx, m, st.pts[0], st.pts[0], t.rand);
 });
 book.addEventListener("pointermove", (e) => {
@@ -604,7 +744,7 @@ book.addEventListener("pointermove", (e) => {
   }
   const tch = touches[e.pointerId];
   if (!tch) { // the Apple Pencil hovering above the glass (or a mouse): show where it would touch
-    if (e.pointerType !== "touch" && !inEdge(e.clientX) && leafAt(e.clientX, e.clientY)) { showNib(e.clientX, e.clientY, (e.buttons & 32) ? "erase" : hand); hideNib(900); }
+    if (e.pointerType !== "touch" && !inEdge(e.clientX) && leafAt(e.clientX, e.clientY)) { showNib(e.clientX, e.clientY, (e.buttons & 32) || hand === "erase" ? "erase" : "pen"); hideNib(900); }
     else hideNib();
     return;
   }
@@ -624,7 +764,7 @@ book.addEventListener("pointermove", (e) => {
     let turn = tch.dir === undefined ? 0 : Math.abs(dir - tch.dir); if (turn > Math.PI) turn = 2 * Math.PI - turn;
     tch.dir = dir;
     if (tch.st.tool === "erase") { rubOut(tch.ctx, tch.m, prev, p, tch.rand); rub(speed, press, turn); continue; }
-    segment(tch.ctx, tch.m, prev, p, tch.rand); segment(tch.gtx, tch.m, prev, p, tch.grand);
+    segment(tch.ctx, tch.m, prev, p, tch.rand, tch.st.col); segment(tch.gtx, tch.m, prev, p, tch.grand, tch.st.col);
     if (VOICE && voice) voiceFollow(tch, c, press); else scratch(speed, press, turn);
   }
 });
@@ -643,6 +783,8 @@ function afterTurn() {
   const open = openPages().filter((d) => d < N);
   at = ourIndex(Math.max(...open)); setTitle(); // the title of the page read first: the right one
   flipEl.querySelectorAll(".leaf").forEach(sized);
+  const cols = []; open.map(ourIndex).forEach((i) => { if (i >= 0 && list[i] && list[i].colors) cols.push(...list[i].colors.filter((c) => !cols.includes(c))); });
+  setColors(cols); // the coloured pencils this page needs
 }
 const isWide = () => innerWidth > innerHeight * 1.1;
 let wideNow = null;
@@ -670,7 +812,7 @@ function startBook(startAt) {
   pf.on("changeOrientation", () => setTimeout(afterTurn, 50));
   pf.on("update", () => setTimeout(() => flipEl.querySelectorAll(".leaf").forEach(sized), 50));
   setTimeout(afterTurn, 100);
-  window.__book = { pf, get idx() { return idx; }, openPages, sound: () => audio, pencilSound, feed, hush, askForTap, voice: () => voice }; // for checking from the console
+  window.__book = { pf, get idx() { return idx; }, openPages, sound: () => audio, pencilSound, feed, hush, askForTap, voice: () => voice, makeColoring }; // for checking from the console
 }
 // Turning a page: StPageFlip finishes a turn only if the page's corner is let go past the far edge of the
 // page, which a finger on a full-screen book can never reach, so the page always fell back. Now, once a
@@ -718,6 +860,7 @@ async function boot() {
   if (NT.base && !NT.token()) return showPair();
   if (NT.base) { const r = await NT.call("/class"); if (r.ok && r.body && r.body.step) step = r.body.step; }
   await loadToys(); // Noyan's own toys for the pictures (if the cupboard has photos)
+  await makeColorings(); // the colouring pages: toys with colours taken out
   list = pages(); startBook();
   askForTap();
 }
