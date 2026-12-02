@@ -53,6 +53,15 @@ body { background: #ddd5c2; font-family: system-ui, sans-serif; color: #2b2b3a; 
 .pageno { position: absolute; bottom: 1.4vmin; left: 50%; transform: translateX(-50%); font-size: 2.4vmin; color: #b9b09d; pointer-events: none; }
 .msg { font-size: 4vmin; text-align: center; margin: 20vh auto; max-width: 80vw; }
 .msg a { color: #2f7fe0; }
+/* Not logged in: a QR code to scan with a parent's phone, as on the TV */
+.pair { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 5vmin; min-height: 100%; padding: 4vmin; box-sizing: border-box; }
+.pair .qr { width: min(46vmin, 80vw); aspect-ratio: 1; background: #fff; padding: 2vmin; border-radius: 2vmin; box-sizing: border-box; }
+.pair .qr svg { width: 100%; height: 100%; display: block; }
+.pair .txt { max-width: 60vmin; display: grid; gap: 1.6vmin; font-size: 2.8vmin; line-height: 1.7; }
+.pair h1 { margin: 0; font-size: 4.4vmin; }
+.pair p { margin: 0; }
+.pair .code { font-weight: 700; font-size: 7vmin; line-height: 1.1; letter-spacing: 1.2vmin; direction: ltr; text-align: center; }
+.pair a { color: #2f7fe0; font-weight: 700; }
 </style>
 </head>
 <body>
@@ -62,6 +71,7 @@ body { background: #ddd5c2; font-family: system-ui, sans-serif; color: #2b2b3a; 
 <rect x="56" y="5" width="62" height="30" rx="3" fill="#3f6fb5"/><rect x="56" y="5" width="62" height="9" rx="3" fill="#5a8ad0"/><path d="M66 20H108" stroke="#cfe0f5" stroke-width="3" stroke-linecap="round"/></g></svg></button></div></div>
 <script src="https://cdn.jsdelivr.net/npm/page-flip@2.0.7/dist/js/page-flip.browser.js"></script>
 <script src="auth.js"></script>
+<script src="qr.js"></script>
 <script>
 (function () {
 const NS = "http://www.w3.org/2000/svg";
@@ -260,9 +270,15 @@ function rubOut(ctx, m, a, b, rand) {
 // - a straight line reads on through one steady stroke of the recording; a turn jumps to a new
 //   place (the texture changes as with a real pencil), and a sharp turn or going back gives the
 //   little catch a real pencil or eraser makes.
+// Three ways to play it, to compare by hand (tablet.html?snd=a, b or c):
+// a, b: the "-flat" recordings (their own strokes taken out, only the paper's texture left) play
+//   as one steady stream; the hand alone sets how loud and how bright it is. In b the texture also
+//   runs faster when the hand is fast, as the paper's grain passes under a quicker pencil.
+// c: the first way, small overlapping pieces of the recordings (below).
+const SND = (/[?&]snd=([abc])/.exec(location.search) || [, "a"])[1], STREAM = SND !== "c";
 const GRAIN = 0.075, STEP = GRAIN / 2, HANN = new Float32Array(64).map((_, i) => Math.sin(Math.PI * i / 63) ** 2);
 const bankFiles = {}; // fetched as the page opens, so the first line already has its sound
-for (const name of ["pencil", "eraser"]) bankFiles[name] = Promise.all([fetch(`sounds/${name}.m4a`).then((r) => r.arrayBuffer()), fetch(`sounds/${name}.json`).then((r) => r.json())]).catch(() => null);
+for (const name of ["pencil", "eraser"]) bankFiles[name] = Promise.all([fetch(`sounds/${name}${STREAM ? "-flat" : ""}.m4a`).then((r) => r.arrayBuffer()), fetch(`sounds/${name}${STREAM ? "-flat" : ""}.json`).then((r) => r.json())]).catch(() => null);
 let audio = null;
 function pencilSound() {
   if (audio) return audio;
@@ -276,8 +292,9 @@ function pencilSound() {
       if (!got) return;
       ac.decodeAudioData(got[0].slice(0), (buf) => {
         const out = ac.createGain(); out.gain.value = 0; out.connect(audio.master);
+        const lp = ac.createBiquadFilter(); lp.type = "lowpass"; lp.Q.value = 0.4; lp.frequency.value = 3000; lp.connect(out);
         const byQ = got[1].q.map((q, i) => [q, i]).sort((x, y) => x[0] - y[0]);
-        audio.banks[name] = { buf, map: got[1], byQ, out, pos: 0, next: 0, on: false, v: 0, press: 0.5, turn: 0, moved: 0 };
+        audio.banks[name] = { name, buf, map: got[1], byQ, out, lp, src: null, pos: 0, next: 0, on: false, v: 0, press: 0.5, turn: 0, moved: 0 };
       }, () => {});
     });
   } catch (e) { audio = { ac: null, banks: {} }; }
@@ -306,12 +323,27 @@ function accent(b, amp, len = 0.03) { // the little catch: a short, louder piece
   src.buffer = b.buf; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(amp, t + 0.003); g.gain.exponentialRampToValueAtTime(0.001, t + len);
   src.connect(g); g.connect(audio.master); src.start(t, placeFor(b, 85), len + 0.01);
 }
+function stream(b, t) { // a: the texture as one steady stream, from a new place in it each time
+  const src = audio.ac.createBufferSource();
+  src.buffer = b.buf; src.loop = true; src.connect(b.lp);
+  src.start(t, Math.random() * (b.buf.duration - 0.5));
+  b.src = src;
+}
+function shape(b, t) { // how bright (and in b how fast) the stream is: slow is soft and dull, fast is clear
+  const bright = b.name === "pencil" ? 900 + 9000 * b.v ** 1.3 : 700 + 5500 * b.v;
+  b.lp.frequency.setTargetAtTime(bright, t, 0.03);
+  if (SND === "b") b.src.playbackRate.setTargetAtTime(0.8 + 0.45 * b.v, t, 0.03);
+}
 function pump(b) {
   const now = audio.ac.currentTime;
   if (performance.now() - b.moved > 40) return quiet(b); // the hand stopped: the pencil goes quiet
+  if (STREAM) return;
   while (b.next < now + 0.05) { grainAt(b, Math.max(b.next, now)); b.next = Math.max(b.next, now) + STEP; }
 }
-function quiet(b) { if (!b.on) return; const t = audio.ac.currentTime; b.out.gain.cancelScheduledValues(t); b.out.gain.setTargetAtTime(0, t, 0.012); b.on = false; }
+function quiet(b) {
+  if (!b.on) return; const t = audio.ac.currentTime; b.out.gain.cancelScheduledValues(t); b.out.gain.setTargetAtTime(0, t, 0.012); b.on = false;
+  if (b.src) { b.src.stop(t + 0.15); b.src = null; }
+}
 setInterval(() => { if (audio && audio.ac) for (const b of Object.values(audio.banks)) if (b.on) pump(b); }, 12);
 // One bit of line: speed in page units per millisecond, the turn in radians since the last bit.
 function feed(name, speed, press, turn) {
@@ -327,7 +359,8 @@ function feed(name, speed, press, turn) {
   b.turn = Math.max(b.turn, turn);
   const lvl = (name === "pencil" ? 0.06 + 0.8 * b.v ** 0.8 : 0.12 + 0.75 * b.v) * (0.6 + press * 0.8); // very slow is soft, fast is clearly louder
   b.out.gain.cancelScheduledValues(t); b.out.gain.setTargetAtTime(lvl, t, b.on ? 0.03 : 0.004);
-  if (!b.on) { b.on = true; b.next = t + 0.004; }
+  if (!b.on) { b.on = true; b.next = t + 0.004; if (STREAM) stream(b, t); }
+  if (STREAM) shape(b, t);
   pump(b);
 }
 const scratch = (speed, press, turn) => feed("pencil", speed, press, turn);
@@ -503,15 +536,37 @@ function startBook(startAt) {
   pf.on("changeOrientation", () => setTimeout(afterTurn, 50));
   pf.on("update", () => setTimeout(() => flipEl.querySelectorAll(".leaf").forEach(sized), 50));
   setTimeout(afterTurn, 100);
-  window.__book = { pf, get idx() { return idx; }, openPages, sound: () => audio }; // for checking from the console
+  window.__book = { pf, get idx() { return idx; }, openPages, sound: () => audio, pencilSound, feed, hush }; // for checking from the console
 }
 addEventListener("resize", () => setTimeout(() => {
   if (pf && isWide() !== wideNow) { const i = at; startBook(isWide() ? N - 1 - Math.max(0, i) : Math.max(0, i)); return; } // turned the tablet: build the book again for one or two pages (the pencil lines are kept)
   flipEl.querySelectorAll(".leaf").forEach(redraw);
 }, 300));
 
+// Not logged in yet: a QR code, as on the TV. A parent scans it with the phone, logs in and
+// approves; this tablet then gets its own login and the book opens.
+let pairTimer = null;
+async function showPair() {
+  clearTimeout(pairTimer);
+  const page = document.getElementById("page");
+  page.innerHTML = '<div class="pair"><div class="qr" id="pairQr"></div><div class="txt"><h1>کتاب کار نویان</h1>'
+    + '<p>برای وصل کردن این تبلت، دوربین گوشی را رو به این کد بگیرید و وارد حساب خانواده شوید.</p>'
+    + '<p>یا روی گوشی به <b>' + location.host + '</b> بروید و این کد را بزنید:</p><div class="code" id="pairCode">…</div>'
+    + '<a href="account.html?back=tablet">ورود با ایمیل روی همین تبلت</a></div></div>';
+  const r = await NT.call("/pair/new");
+  if (!r.ok || !r.body) { pairTimer = setTimeout(showPair, 5000); return; }
+  document.getElementById("pairQr").innerHTML = qrSvg(location.origin + "/?c=" + r.body.code);
+  document.getElementById("pairCode").textContent = r.body.code;
+  const wait = async () => {
+    const w = await NT.call("/pair/wait", { pair: r.body.pair });
+    if (w.body && w.body.status === "ok") { NT.setToken(w.body.token); location.reload(); }
+    else if (w.body && w.body.status === "expired") showPair();
+    else pairTimer = setTimeout(wait, 2000);
+  };
+  pairTimer = setTimeout(wait, 2000);
+}
 async function boot() {
-  if (NT.base && !NT.token()) { document.getElementById("page").innerHTML = '<p class="msg">اول با این تبلت وارد حساب خانواده شوید: <a href="account.html">ورود</a></p>'; return; }
+  if (NT.base && !NT.token()) return showPair();
   if (NT.base) { const r = await NT.call("/class"); if (r.ok && r.body && r.body.step) step = r.body.step; }
   await loadToys(); // Noyan's own toys for the pictures (if the cupboard has photos)
   list = pages(); startBook();

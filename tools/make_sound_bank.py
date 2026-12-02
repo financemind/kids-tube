@@ -1,6 +1,9 @@
 """Makes a sound bank for the worksheet pencil or eraser (tablet.html) from recordings.
 
-    python3 make_sound_bank.py <name> <out-dir> <recording> [<recording> ...]
+    python3 make_sound_bank.py [--flat] <name> <out-dir> <recording> [<recording> ...]
+
+--flat takes the recording's own strokes out completely (its loudness rises and falls about
+9 times a second): only the paper's texture is left, and the hand alone sets the loudness.
 
 Writes <out-dir>/<name>.m4a and <out-dir>/<name>.json.
 
@@ -69,12 +72,12 @@ def join(parts, fade=int(SR * 0.015)):
     return out
 
 
-def level(x):
-    """Even the loudness out a little (the tablet sets it from the hand's speed)."""
-    win = int(SR * 0.08)
+def level(x, flat=False):
+    """Even the loudness out a little (the tablet sets it from the hand's speed); flat: fully."""
+    win = int(SR * (0.025 if flat else 0.08))
     env = np.sqrt(np.convolve(x ** 2, np.ones(win) / win, mode="same") + 1e-12)
     target = np.median(env)
-    gain = np.clip((target / env) ** 0.7, 0.3, 6.0)
+    gain = np.clip((target / env) ** (1.0 if flat else 0.7), 0.15 if flat else 0.3, 8.0 if flat else 6.0)
     y = x * gain
     return y / (np.abs(y).max() + 1e-9) * 0.89
 
@@ -96,11 +99,19 @@ def brightness(x):
 
 
 def main():
-    name, out_dir, files = sys.argv[1], sys.argv[2], sys.argv[3:]
+    args = sys.argv[1:]
+    flat = "--flat" in args
+    args = [a for a in args if a != "--flat"]
+    name, out_dir, files = args[0], args[1], args[2:]
     parts = []
     for f in files:
         parts += active_parts(highpass(decode(f)))
-    x = level(join(parts))
+    x = level(join(parts), flat)
+    if flat:  # it plays round and round: the end fades into the beginning, no click at the seam
+        fade = int(SR * 0.05)
+        ramp = np.linspace(0, 1, fade)
+        x[:fade] = x[:fade] * ramp + x[-fade:] * (1 - ramp)
+        x = x[:-fade]
     q = brightness(x)
     pcm = (np.clip(x, -1, 1) * 32767).astype("<i2").tobytes()
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "s16le", "-ar", str(SR), "-ac", "1", "-i", "-",
