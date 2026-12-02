@@ -160,6 +160,10 @@ class ServerTest(unittest.TestCase):
         _, st = self.post("/api/live/status", {}, parent)
         self.assertEqual(st["devices"]["tv1"]["v"], "abc_123")
         self.assertEqual(st["devices"]["tv1"]["left"], 300)
+        self.post("/api/live", {"device": "tv1", "now": {"state": "video", "v": "abc_123", "pv": "prev_1", "pt": "Before", "nv": "next_1", "ns": "bing", "nt": "After", "ps": "no way!"}}, tv)
+        d = self.post("/api/live/status", {}, parent)[1]["devices"]["tv1"]
+        self.assertEqual((d["pv"], d["pt"], d["nv"], d["ns"], d["nt"]), ("prev_1", "Before", "next_1", "bing", "After"))
+        self.assertNotIn("ps", d)  # not a key
         self.assertEqual(self.post("/api/live", {"device": "tv1", "now": {"state": "x", "v": "bad id!"}}, tv)[0], 200)
         self.assertEqual(self.post("/api/live/status", {}, parent)[1]["devices"]["tv1"]["state"], "home")  # unknown state, bad id dropped
         import time as _t
@@ -368,6 +372,23 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.post("/api/volume", {"volume": 40}, parent)[1]["volume"], 40)
         self.assertEqual(self.post("/api/live", {"device": "tv", "label": "TV", "now": {"state": "home"}}, tv)[1]["volume"], 40)
         self.assertEqual(self.post("/api/live/status", {}, parent)[1]["volume"], 40)
+
+    def test_remove_a_video_from_the_panel(self):
+        parent = self.signup()
+        _, p = self.post("/api/pair/new")
+        self.post("/api/pair/approve", {"code": p["code"]}, parent)
+        tv = self.post("/api/pair/wait", {"pair": p["pair"]})[1]["token"]
+        live = lambda: self.post("/api/live", {"device": "tv", "label": "TV", "now": {"state": "home"}}, tv)[1]["removed"]
+        self.assertEqual(live(), [])
+        self.assertEqual(self.post("/api/video/remove", {"v": "abc"}, tv)[0], 403)  # only a parent
+        for bad in ({}, {"v": "a b"}, {"v": "abc", "undo": 1}, {"v": "abc", "title": 5}):
+            self.assertEqual(self.post("/api/video/remove", bad, parent)[0], 400)
+        self.post("/api/video/remove", {"v": "abc", "title": "Bluey"}, parent)
+        self.post("/api/video/remove", {"v": "xyz"}, parent)
+        self.assertEqual(live(), ["abc", "xyz"])
+        self.assertEqual(self.post("/api/live/status", {}, parent)[1]["removed"][0]["t"], "Bluey")
+        self.post("/api/video/remove", {"v": "abc", "undo": True}, parent)
+        self.assertEqual(live(), ["xyz"])
 
     def test_number_class(self):
         parent = self.signup()

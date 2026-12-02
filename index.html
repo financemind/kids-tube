@@ -537,6 +537,11 @@ async function liveNow() {
         volumeNow = r.body.volume; save("volume", String(volumeNow));
         try { if (player && player.setVolume) player.setVolume(volumeNow); } catch (e) {}
       }
+      if (Array.isArray(r.body.removed) && r.body.removed.join(",") !== [...removedIds()].join(",")) { // a parent removed (or brought back) a video
+        save("nt.removed", JSON.stringify(r.body.removed)); removedSet = null;
+        nextMemo = { id: null, at: 0, r: null }; // pick the next video again, without it
+        if (!$("home").hidden) renderGrid();
+      }
       const changed = plansAt !== null && r.body.plansAt !== plansAt;
       plansAt = r.body.plansAt;
       if (changed || (r.body.reset && r.body.reset > resetSeen)) {
@@ -745,7 +750,10 @@ const BROKEN_DAYS = 30;
 // the old list also held error-5 videos, so it is left behind.)
 const BROKEN_CODES = [2, 100, 101, 150];
 function brokenIds() { try { return JSON.parse(load("nt.broken2") || "{}"); } catch (e) { return {}; } }
-const isBroken = (id) => { const at = brokenIds()[id]; return !!at && Date.now() - at < BROKEN_DAYS * 864e5; };
+/* Videos a parent took off the list in the panel (the server sends the list with every live reply): left out like broken ones. */
+let removedSet = null;
+function removedIds() { if (!removedSet) { try { removedSet = new Set(JSON.parse(load("nt.removed") || "[]")); } catch (e) { removedSet = new Set(); } } return removedSet; }
+const isBroken = (id) => { if (removedIds().has(id)) return true; const at = brokenIds()[id]; return !!at && Date.now() - at < BROKEN_DAYS * 864e5; };
 function markBroken(id, code) { if (!BROKEN_CODES.includes(code)) return; const b = brokenIds(); b[id] = Date.now(); save("nt.broken2", JSON.stringify(b)); }
 const fullList = () => dailyList(pageTopic() ? pageTopic().key : null, (cfg().size || 12) + 40).filter((v) => !isBroken(v.id));
 const currentList = () => fullList().filter((v) => !seenToday(v.id)).slice(0, cfg().size || 12);

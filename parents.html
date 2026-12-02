@@ -236,6 +236,12 @@ button.danger:disabled { opacity: .6; cursor: default; }
 .qcard small { color: var(--muted); font-size: 12px; font-weight: 700; }
 .qcard.next small { color: var(--ok); }
 .qcard b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qcard .swap { flex: none; margin-inline-start: auto; font-size: 13px; padding: 8px 10px; }
+.removed { margin-top: 10px; display: grid; gap: 6px; }
+.removed > b { font-size: 14px; }
+.removed .rrow { display: flex; gap: 8px; align-items: center; background: var(--soft); border-radius: 12px; padding: 6px 10px; }
+.removed .rrow span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.removed .rrow button { font: inherit; font-size: 13px; font-weight: 700; border: 0; border-radius: 10px; padding: 6px 10px; background: #fff; cursor: pointer; }
 .qcard span { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @keyframes pulse { 50% { opacity: .25; } }
 @media (prefers-reduced-motion: reduce) { .tvscreen .badge i { animation: none; } .tvscreen .bar i { transition: none; } }
@@ -352,6 +358,8 @@ input.sw:disabled { opacity: .45; cursor: default; }
     <section class="hero">
       <div class="head"><span class="ic">🔴</span><h2>الان چه می‌بیند</h2></div>
       <div class="live" id="live"><p class="note">در حال گرفتن…</p></div>
+      <p class="note msg" id="nextMsg"></p>
+      <div class="removed" id="removedList" hidden></div>
       <div class="quick">
         <button class="more" type="button" id="qMore"><b>۱۰ دقیقه بیشتر</b><small>به همین نوبت</small></button>
         <button class="less" type="button" id="qLess"><b>۱۰ دقیقه کمتر</b><small>از همین نوبت</small></button>
@@ -1032,7 +1040,14 @@ function tvCard(d) {
       else c.querySelector("b").textContent = kind === "prev" ? "اولین ویدیوی این بار" : "بعد از این، نوبت تمام می‌شود";
       return c;
     };
-    qu.append(card("prev", "⏮ قبلی", d.pv, d.ps, d.pt), card("next", "⏭ بعدی", d.nv, d.ns, d.nt));
+    const nx = card("next", "⏭ بعدی", d.nv, d.ns, d.nt);
+    if (d.nv) { // take it off the list: the TV picks another one within a few seconds
+      const b = document.createElement("button"); b.type = "button"; b.className = "danger swap"; b.textContent = "حذف و عوض کن";
+      b.onclick = () => removeVideo(d.nv, d.nt || titles[d.nv] || "", false, b);
+      if (removedList.some((x) => x.v === d.nv)) { b.disabled = true; b.textContent = "در حال عوض شدن…"; } // the TV has not picked the new one yet
+      nx.appendChild(b);
+    }
+    qu.append(card("prev", "⏮ قبلی", d.pv, d.ps, d.pt), nx);
     box.appendChild(qu);
   }
   tvNow = { d, box, video, paused, turnText };
@@ -1062,6 +1077,28 @@ async function setVolume(v) {
 }
 $("volDown").onclick = () => setVolume((volume ?? 100) - 10);
 $("volUp").onclick = () => setVolume((volume ?? 100) + 10);
+/* Videos taken off Noyan's list from the next card; they can be brought back here. */
+let removedList = [];
+async function removeVideo(v, title, undo, btn) {
+  if (btn) btn.disabled = true;
+  $("nextMsg").textContent = "صبر کنید…";
+  const r = await NT.call("/video/remove", { v, title: String(title).slice(0, 150), undo });
+  if (r.ok && r.body) {
+    removedList = r.body.removed || []; showRemoved();
+    $("nextMsg").textContent = undo ? "✔ برگشت به لیست." : "✔ حذف شد. تلویزیون تا چند ثانیهٔ دیگر یک فیلم دیگر را بعدی می‌گذارد.";
+  } else { $("nextMsg").textContent = r.status === 403 ? "فقط با ورود پدر یا مادر." : "ذخیره نشد. دوباره بزنید."; if (btn) btn.disabled = false; }
+}
+function showRemoved() {
+  const box = $("removedList"), last = removedList.slice(-5).reverse();
+  box.hidden = !last.length; box.innerHTML = last.length ? "<b>🗑 فیلم‌های حذف‌شده</b>" : "";
+  for (const x of last) {
+    const row = document.createElement("div"); row.className = "rrow";
+    row.innerHTML = `<span dir="auto"></span><button type="button">برگردان</button>`;
+    row.querySelector("span").textContent = x.t || titles[x.v] || x.v;
+    row.querySelector("button").onclick = (e) => removeVideo(x.v, x.t || "", true, e.target);
+    box.appendChild(row);
+  }
+}
 async function showLive() {
   if (!API) { $("live").innerHTML = `<p class="note">این نسخه به سرور وصل نیست.</p>`; return; }
   const r = await NT.call("/live/status");
@@ -1069,6 +1106,7 @@ async function showLive() {
   liveDevices = r.body.devices || {};
   if (typeof r.body.volume === "number" && !$("volMsg").textContent.startsWith("صبر")) { volume = r.body.volume; showVolume(); }
   if (typeof r.body.now === "number") serverSkew = Date.now() - r.body.now;
+  if (Array.isArray(r.body.removed) && JSON.stringify(r.body.removed) !== JSON.stringify(removedList)) { removedList = r.body.removed; showRemoved(); }
   const list = Object.values(liveDevices).sort((a, b) => b.at - a.at);
   // The TV card for the device that plays something (else the newest one); the others as small rows.
   const main = list.find((d) => d.state === "video" || d.state === "story") || list[0];

@@ -309,6 +309,22 @@ def volume_set(fid, volume):
         write_json(fam_path(fid, "settings.json"), info)
 
 
+def video_remove(fid, vid, title, undo=False):
+    """A video a parent took off the child's list (from the panel); the TV leaves it out everywhere."""
+    with lock:
+        info = pin_info(fid)
+        lst = [x for x in info.get("removed", []) if isinstance(x, dict) and x.get("v") != vid]
+        if not undo:
+            lst.append({"v": vid, "t": title[:150], "at": now_ms()})
+        info["removed"] = lst[-300:]
+        write_json(fam_path(fid, "settings.json"), info)
+        return info["removed"]
+
+
+def family_removed(fid):
+    return [x for x in pin_info(fid).get("removed", []) if isinstance(x, dict) and isinstance(x.get("v"), str)]
+
+
 def family_volume(fid):
     v = pin_info(fid).get("volume", 100)
     return v if isinstance(v, int) and 0 <= v <= 100 else 100
@@ -412,7 +428,7 @@ def live_set(fid, device, label, now):
         fam[device] = st
         for d in [d for d, x in fam.items() if now_ms() - x["at"] > 3_600_000]:
             del fam[d]  # forget apps closed long ago
-    return {"plansAt": plans_changed_at(fid), "reset": reset_at(fid)[0], "volume": family_volume(fid)}  # the TV asks every few seconds: the volume reaches it quickly
+    return {"plansAt": plans_changed_at(fid), "reset": reset_at(fid)[0], "volume": family_volume(fid), "removed": [x["v"] for x in family_removed(fid)]}  # the TV asks every few seconds: the volume reaches it quickly
 
 
 def live_status(fid):
@@ -1331,7 +1347,14 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/live/status":
             if s["kind"] != "parent":
                 return self.reply(403, {"error": "parents only"})
-            return self.reply(200, {**live_status(fid), "volume": family_volume(fid)})
+            return self.reply(200, {**live_status(fid), "volume": family_volume(fid), "removed": family_removed(fid)})
+        if path == "/api/video/remove":
+            if s["kind"] != "parent":
+                return self.reply(403, {"error": "parents only"})
+            vid, title, undo = body.get("v"), body.get("title", ""), body.get("undo", False)
+            if not (isinstance(vid, str) and KEY.match(vid) and isinstance(title, str) and isinstance(undo, bool)):
+                return self.reply(400, {"error": "bad request"})
+            return self.reply(200, {"removed": video_remove(fid, vid, title, undo)})
         if path == "/api/volume":
             if s["kind"] != "parent":
                 return self.reply(403, {"error": "parents only"})
