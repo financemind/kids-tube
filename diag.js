@@ -64,6 +64,17 @@
   }
   setInterval(flush, 60000);
 
+  /* The server keeps one report up to 30 KB (as it writes it, Persian letters take 6 bytes each).
+     Too big and it keeps only its name, so: drop the oldest moments and YouTube messages until it fits. */
+  const size = (ev) => JSON.stringify(ev).replace(/[^\x00-\x7f]/g, "uXXXXX").length;
+  function fit(ev) {
+    const LIMIT = 26000;
+    if (size(ev) > LIMIT) ev.yt.forEach((m, i) => { if (m.raw && i < ev.yt.length - 5) m.raw = m.raw.slice(0, 200); });
+    while (size(ev) > LIMIT && ev.yt.length > 12) ev.yt.splice(0, Math.ceil(ev.yt.length / 5));
+    while (size(ev) > LIMIT && ev.trail.length > 15) ev.trail.splice(0, Math.ceil(ev.trail.length / 5));
+    while (size(ev) > LIMIT && (ev.trail.length || ev.yt.length)) { ev.trail.shift(); ev.yt.shift(); }
+    return ev;
+  }
   function report(k, extra) {
     const p = P(), cat = get("playingCat"), ev = Object.assign({ k, at: Date.now(), v: get("playingId") || null, s: cat && cat.key || null }, extra || {});
     const tries = get("retried"); if (tries && ev.v) ev.retry = tries[ev.v] || 0;
@@ -75,6 +86,7 @@
     }
     Object.assign(ev, { ua: navigator.userAgent, screen: screen.width + "x" + screen.height + "@" + (devicePixelRatio || 1), page: location.href.split("#")[0],
       trail: trail.slice(), yt: msgs.slice() });
+    fit(ev);
     note("report:" + k);
     queue.push(ev); if (queue.length > 40) queue = queue.slice(-40);
     keep(); flush();
@@ -107,7 +119,7 @@
     error: (e) => report("yt-error", { code: e && e.data }),
     quality: (e) => note("quality", { to: e && e.data }),
     rate: (e) => note("rate", { to: e && e.data }),
-    trail: () => trail.slice(), queue: () => queue.slice(), // for checking from the console
+    trail: () => trail.slice(), queue: () => queue.slice(), fit, size, // for checking from the console
   };
   setTimeout(() => report("boot"), 5000); // once per opening: which device and version, so faults can be matched to it
 })();

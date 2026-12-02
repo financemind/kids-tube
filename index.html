@@ -372,7 +372,7 @@ body.night .home { position: relative; z-index: 1; }
 </section>
 
 <script src="auth.js"></script>
-<script src="diag.js?v=1"></script><!-- fault finding: a detailed player record sent to our server when something goes wrong -->
+<script src="diag.js?v=2"></script><!-- fault finding: a detailed player record sent to our server when something goes wrong -->
 <script src="clock-themes.js?v=3"></script>
 <script>
 // A scanned pairing QR code opens /?c=CODE: go to the account page to approve it.
@@ -1107,7 +1107,7 @@ function openVideo(v, c) {
   if (!apiReady) { pending = [v, c]; return; }
   if (player) { if (playerReady) player.loadVideoById({ videoId: v.id, startSeconds: start }); else wantVideo = { videoId: v.id, startSeconds: start }; return; }
   player = new YT.Player("player", {
-    host: "https://www.youtube-nocookie.com",
+    host: "https://www.youtube.com", // 2026-12-02: the TV's old browser kept failing (error 5) with youtube-nocookie; trying the main player
     videoId: v.id,
     playerVars: { start: Math.floor(start), autoplay: 1, controls: 0, rel: 0, modestbranding: 1, disablekb: 1, fs: 0, iv_load_policy: 3, playsinline: 1, cc_load_policy: 0 },
     events: { onReady: (e) => { playerReady = true; e.target.unMute(); e.target.setVolume(volumeNow);
@@ -1462,7 +1462,8 @@ function onErr(e) {
   logAction("error", { code });
   if (code === 5 && (retried[playingId] || 0) < RETRY_5 && player) { // a hiccup of the player: the same video again, from where it was
     retried[playingId] = (retried[playingId] || 0) + 1;
-    const id = playingId, at = resumeAt(id);
+    // Some videos break at one spot (2026-12-02: a Bing episode failed at 0:59 every time): the 2nd, 3rd and 4th try jump a little past it.
+    const id = playingId, at = resumeAt(id) + [0, 0, 5, 10, 20][retried[id]];
     setTimeout(() => { if (playingId === id && !$("stage").hidden) { if (window.diag) diag.note("retry", { v: id, from: Math.round(at), n: retried[id] }); player.loadVideoById({ videoId: id, startSeconds: at }); } }, 1500);
     return;
   }
