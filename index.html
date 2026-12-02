@@ -509,12 +509,14 @@ async function sync(again = true) {
    "now watching" on the parents' page). The reply says when today's plan last
    changed: if a parent just gave 10 more minutes, another turn, or ended the
    turn, the app syncs at once and the screen follows, with no refresh. */
-let plansAt = null, liveBusy = false;
+let plansAt = null, liveBusy = false, prevPlay = null;
 function liveState() {
   if (!$("pair").hidden) return { state: "pair" };
   if (!$("stage").hidden) {
     const now = { state: storyMode ? "story" : "video", v: playingId || undefined, s: playingCat ? playingCat.key : undefined, title: playingTitle };
     try { now.t = Math.floor(player.getCurrentTime()); now.d = Math.floor(player.getDuration()); now.playing = player.getPlayerState() === YT.PlayerState.PLAYING; } catch (e) {}
+    if (prevPlay) Object.assign(now, { pv: prevPlay.v, ps: prevPlay.s, pt: prevPlay.title || undefined });
+    try { const n = !storyMode && canWatch() ? nextVideo() : null; if (n) Object.assign(now, { nv: n.v.id, ns: n.c ? n.c.key : undefined, nt: n.v.title || undefined }); } catch (e) {}
     return now;
   }
   if (!$("game").hidden) return $("game").classList.contains("pick") || !game ? { state: "pick" } : { state: "game", v: game.vid, title: game.kind };
@@ -1093,6 +1095,7 @@ function openVideo(v, c) {
   quietApp();
   if (!hadPress()) return askForPress(v, c);
   delete retried[v.id]; // a fresh start: its hiccups count again from zero
+  if (playingId && playingId !== v.id) prevPlay = { v: playingId, s: playingCat ? playingCat.key : undefined, title: playingTitle }; // "before" on the parents' panel
   playingTitle = v.title || "";
   setTimeout(liveNow, 1500);
   playingCat = c; playingId = v.id; locked = false; sessionSecs = 0; extraAtStart = plan().extra || 0;
@@ -1109,7 +1112,7 @@ function openVideo(v, c) {
   player = new YT.Player("player", {
     host: "https://www.youtube.com", // 2026-12-02: the TV's old browser kept failing (error 5) with youtube-nocookie; trying the main player
     videoId: v.id,
-    playerVars: { start: Math.floor(start), autoplay: 1, controls: 0, rel: 0, modestbranding: 1, disablekb: 1, fs: 0, iv_load_policy: 3, playsinline: 1, cc_load_policy: 0 },
+    playerVars: { origin: location.origin, widget_referrer: location.origin, start: Math.floor(start), autoplay: 1, controls: 0, rel: 0, modestbranding: 1, disablekb: 1, fs: 0, iv_load_policy: 3, playsinline: 1, cc_load_policy: 0 },
     events: { onReady: (e) => { playerReady = true; e.target.unMute(); e.target.setVolume(volumeNow);
         if ($("stage").hidden) { e.target.stopVideo(); wantVideo = null; return; } // went home while it was loading
         if (wantVideo) { e.target.loadVideoById(wantVideo); wantVideo = null; } else e.target.playVideo(); },
@@ -1334,7 +1337,14 @@ function sameShowNext() { // another episode of the show playing now, when it ha
   const v = fitting(more)[0];
   return v ? { v, c } : null;
 }
+/* What comes next, picked once and kept for a minute: the parents' panel shows it as "next",
+   and the end of the video then really plays that one. */
+let nextMemo = { id: null, at: 0, r: null };
 function nextVideo() {
+  if (nextMemo.id !== playingId || Date.now() - nextMemo.at > 60000) nextMemo = { id: playingId, at: Date.now(), r: pickNextVideo() };
+  return nextMemo.r;
+}
+function pickNextVideo() {
   if (playingChannel) {
     const same = sameShowNext(); if (same) return same;
     const left = fitting(channelNow(playingChannel).filter((x) => x.id !== playingId)); // one that ends near the turn's end
@@ -1457,9 +1467,41 @@ let errRun = 0; // videos in a row that would not play
 const retried = {}; // video id -> times tried again after error 5 since it last opened
 if (window.diag) diag.use(() => ({ player, playingId, playingCat, retried, device }));
 const RETRY_5 = 4; // error 5 is a hiccup of the TV's old player (it hits every show there): try the same video up to 4 times
+/* YouTube's stream protection (errorCode "ump.spsrejectfailure", seen on the TV from 2026-11-29):
+   after about a minute YouTube stops sending the video because its check of the browser failed.
+   Loading the video again in the same player never helps; a brand-new player runs YouTube's own
+   check again, so: one new player per video, from where it stopped. Not the video's fault, so it
+   is not marked broken. */
+const freshTried = {};
+function ytErrorCode() { try { return (player.getVideoData() || {}).errorCode || ""; } catch (e) { return ""; } }
+function freshPlayer(id) {
+  try {
+    const old = player.getIframe(), holder = old.parentNode, after = old.nextSibling;
+    player.destroy();
+    if (!document.getElementById("player")) { const d = document.createElement("div"); d.id = "player"; holder.insertBefore(d, after); }
+  } catch (e) { /* the old one is gone already */ }
+  player = null; playerReady = false; wantVideo = null;
+  const v = (playingCat && (playingCat.videos || []).find((x) => x.id === id)) || { id, title: playingTitle };
+  openVideo(v, playingCat);
+}
 function onErr(e) {
-  const code = e && e.data;
-  logAction("error", { code });
+  const code = e && e.data, ec = ytErrorCode();
+  logAction("error", ec ? { code, ec: ec.slice(0, 40) } : { code });
+  if (code === 5 && /spsreject/.test(ec)) {
+    const id = playingId;
+    if (!freshTried[id] && player) {
+      freshTried[id] = 1;
+      if (window.diag) diag.note("fresh-player", { v: id });
+      setTimeout(() => { if (playingId === id && !$("stage").hidden) freshPlayer(id); }, 800);
+      return;
+    }
+    locked = true;
+    const next = ++errRun <= 3 && canWatch() && !storyMode ? nextVideo() : null;
+    if (next) { clearTimeout(autoNext); showCover(`<div class="msg">...</div>`, thumb(next.v.id)); autoNext = setTimeout(() => { if (!$("stage").hidden) openVideo(next.v, next.c); }, 800); return; }
+    showCover(`<div class="done"><div class="msg">این ویدیو باز نشد.</div>${homeButton("backBtn")}</div>`, null);
+    $("backBtn").onclick = goHome;
+    return;
+  }
   if (code === 5 && (retried[playingId] || 0) < RETRY_5 && player) { // a hiccup of the player: the same video again, from where it was
     retried[playingId] = (retried[playingId] || 0) + 1;
     // Some videos break at one spot (2026-12-02: a Bing episode failed at 0:59 every time): the 2nd, 3rd and 4th try jump a little past it.
