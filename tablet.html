@@ -45,13 +45,18 @@ body { background: #ddd5c2; font-family: system-ui, sans-serif; color: #2b2b3a; 
 #tools button { border: 0; background: none; padding: 0; width: 13vmin; height: 6vmin; transform: translateY(1.4vmin); transition: transform .25s ease; cursor: pointer; }
 #tools button.on { transform: translateY(-.4vmin); }
 #tools svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 .3vmin .3vmin rgba(60, 45, 20, .25)); }
+/* where the tool will touch: a small dot for the pencil, a circle the size of the eraser */
+#nib { position: fixed; left: 0; top: 0; z-index: 40; pointer-events: none; border-radius: 50%; display: none; will-change: transform; }
+#nib.pen { background: rgba(74, 70, 64, .6); box-shadow: 0 0 0 1.5px rgba(250, 245, 232, .85); }
+#nib.erase { border: 1.5px solid rgba(74, 70, 64, .6); background: rgba(250, 247, 240, .25); box-shadow: 0 0 0 1px rgba(250, 245, 232, .7), inset 0 0 0 1px rgba(250, 245, 232, .5); }
+@media (hover: hover) { #book { cursor: none; } }
 .pageno { position: absolute; bottom: 1.4vmin; left: 50%; transform: translateX(-50%); font-size: 2.4vmin; color: #b9b09d; pointer-events: none; }
 .msg { font-size: 4vmin; text-align: center; margin: 20vh auto; max-width: 80vw; }
 .msg a { color: #2f7fe0; }
 </style>
 </head>
 <body>
-<div id="page"><div id="book"><div id="flip"></div></div><div id="tools"><button class="on" data-t="pen" aria-label="مداد"><svg viewBox="0 0 130 40"><path d="M2 20 L16 15 L16 25 Z" fill="#4a463e"/><path d="M16 15 L34 9 L34 31 L16 25 Z" fill="#e8c9a0"/><path d="M16 15 L34 9 L34 20 Z" fill="#f1d9b8"/>
+<div id="page"><div id="book"><div id="flip"></div></div><div id="nib"></div><div id="tools"><button class="on" data-t="pen" aria-label="مداد"><svg viewBox="0 0 130 40"><path d="M2 20 L16 15 L16 25 Z" fill="#4a463e"/><path d="M16 15 L34 9 L34 31 L16 25 Z" fill="#e8c9a0"/><path d="M16 15 L34 9 L34 20 Z" fill="#f1d9b8"/>
 <rect x="34" y="9" width="70" height="22" fill="#f2c230"/><rect x="34" y="9" width="70" height="7" fill="#f7d75e"/><rect x="34" y="24" width="70" height="7" fill="#d9a91f"/>
 <rect x="104" y="8" width="12" height="24" rx="2" fill="#b9bcc2"/><path d="M107 8V32M111 8V32" stroke="#8e9198" stroke-width="1.5"/><rect x="116" y="9" width="12" height="22" rx="5" fill="#e98a9a"/></svg></button><button data-t="erase" aria-label="پاک‌کن"><svg viewBox="0 0 130 40"><g transform="rotate(-6 65 20)"><rect x="14" y="6" width="104" height="28" rx="6" fill="#f3ece4"/><rect x="14" y="6" width="104" height="9" rx="6" fill="#fbf7f2"/>
 <rect x="56" y="5" width="62" height="30" rx="3" fill="#3f6fb5"/><rect x="56" y="5" width="62" height="9" rx="3" fill="#5a8ad0"/><path d="M66 20H108" stroke="#cfe0f5" stroke-width="3" stroke-linecap="round"/></g></svg></button></div></div>
@@ -263,7 +268,9 @@ function pencilSound() {
   if (audio) return audio;
   try {
     const ac = new (window.AudioContext || window.webkitAudioContext)();
-    const master = ac.createGain(); master.connect(ac.destination); // everything the pencil and eraser say goes out here
+    const master = ac.createGain(); master.gain.value = 0.85; // everything the pencil and eraser say goes out here
+    const comp = ac.createDynamicsCompressor(); comp.threshold.value = -20; comp.knee.value = 12; comp.ratio.value = 3; comp.attack.value = 0.004; comp.release.value = 0.12;
+    master.connect(comp); comp.connect(ac.destination); // a gentle limit: a fast scribble never gets loud or harsh
     audio = { ac, master, banks: {} };
     for (const name of Object.keys(bankFiles)) bankFiles[name].then((got) => {
       if (!got) return;
@@ -283,14 +290,16 @@ function placeFor(b, target) { // a place in the recording about as bright as wa
   return Math.min(b.byQ[k][1], b.map.q.length - 6) * b.map.hop;
 }
 function grainAt(b, t) {
-  const ac = audio.ac, target = Math.round(99 * Math.min(1, 0.1 + b.v * 0.9)), i = Math.floor(b.pos / b.map.hop);
+  const ac = audio.ac, target = Math.round(8 + b.v * 84), i = Math.floor(b.pos / b.map.hop);
   const goesOn = i < b.map.q.length - 5 && Math.abs(b.map.q[i] - target) < 22 && b.turn < 0.5; // a straight line: the same stroke goes on
   if (!goesOn) b.pos = placeFor(b, target);
-  const src = ac.createBufferSource(), g = ac.createGain(), rate = 0.94 + b.v * 0.14;
-  src.buffer = b.buf; src.playbackRate.value = rate;
+  const src = ac.createBufferSource(), g = ac.createGain();
+  src.buffer = b.buf; src.playbackRate.value = 0.985 + b.v * 0.03; // hardly any change of pitch: that sounds false
   g.gain.setValueAtTime(0, t); g.gain.setValueCurveAtTime(HANN, t, GRAIN);
   src.connect(g); g.connect(b.out); src.start(t, b.pos, GRAIN + 0.01);
-  b.pos += STEP * rate; b.turn *= 0.5;
+  // The recording is read as fast as the hand moves: slowly the little scratches come far apart,
+  // fast they come close together, with no change of pitch (a real pencil does the same).
+  b.pos += STEP * (0.35 + 1.25 * b.v); b.turn *= 0.5;
 }
 function accent(b, amp, len = 0.03) { // the little catch: a short, louder piece from a bright place
   const ac = audio.ac, t = ac.currentTime + 0.002, src = ac.createBufferSource(), g = ac.createGain();
@@ -309,11 +318,14 @@ function feed(name, speed, press, turn) {
   const a = pencilSound(); if (!a.ac) return;
   if (a.ac.state === "suspended") a.ac.resume();
   const b = a.banks[name]; if (!b) return;
-  const t = a.ac.currentTime, v = Math.min(1, speed / 1.2);
-  b.v = b.on ? b.v * 0.6 + v * 0.4 : v; b.press = press; b.moved = performance.now();
-  if (turn > 1.6 && b.on) accent(b, name === "eraser" ? 0.5 : 0.28); // going back or a sharp corner
+  // How fast, from 0 to 1: it grows quickly at first and then levels off, so a fast scribble is
+  // lively but not much louder than a quick line. Smoothed over about 45 ms, whatever the event rate.
+  const t = a.ac.currentTime, v = 1 - Math.exp(-speed / 0.55), nowMs = performance.now();
+  b.v = b.on ? b.v + (v - b.v) * (1 - Math.exp(-Math.min(100, nowMs - b.moved) / 45)) : v;
+  b.press = press; b.moved = nowMs;
+  if (turn > 1.6 && b.on && b.v > 0.15) accent(b, (name === "eraser" ? 0.42 : 0.22) * b.v); // going back or a sharp corner
   b.turn = Math.max(b.turn, turn);
-  const lvl = (name === "pencil" ? 0.08 + 0.92 * b.v ** 0.6 : 0.15 + 0.85 * b.v ** 0.7) * (0.55 + press * 0.9); // very slow is soft, fast is clearly louder
+  const lvl = (name === "pencil" ? 0.06 + 0.8 * b.v ** 0.8 : 0.12 + 0.75 * b.v) * (0.6 + press * 0.8); // very slow is soft, fast is clearly louder
   b.out.gain.cancelScheduledValues(t); b.out.gain.setTargetAtTime(lvl, t, b.on ? 0.03 : 0.004);
   if (!b.on) { b.on = true; b.next = t + 0.004; }
   pump(b);
@@ -378,6 +390,19 @@ const penTilt = (e) => {
   return Math.max(0, Math.min(1, (1 - alt / (Math.PI / 2) - 0.35) / 0.5)); // only a pencil really on its side shades
 };
 let hand = "pen"; // the pencil or the eraser, picked from the pencil case at the bottom
+const nib = document.getElementById("nib");
+let nibHide = 0;
+function pageScale() { // screen pixels per page unit, from an open page
+  const c = [...flipEl.querySelectorAll(".leaf canvas.ink")].find((x) => x.getBoundingClientRect().width > 50);
+  if (!c) return 1; const r = c.getBoundingClientRect(); return Math.min(r.width / VW, r.height / VH);
+}
+function showNib(x, y, tool, press = 0.5) {
+  const k = pageScale(), d = Math.round(tool === "erase" ? ERASER * k : Math.max(5, 7.5 * k * (0.75 + press * 0.5)));
+  nib.className = tool; nib.style.width = nib.style.height = d + "px";
+  nib.style.transform = `translate3d(${x - d / 2}px, ${y - d / 2}px, 0)`; nib.style.display = "block";
+  clearTimeout(nibHide);
+}
+const hideNib = (later = 0) => { clearTimeout(nibHide); nibHide = setTimeout(() => { nib.style.display = "none"; }, later); };
 const toolBox = document.getElementById("tools");
 toolBox.addEventListener("pointerdown", (e) => {
   const b = e.target.closest("button"); e.preventDefault(); e.stopPropagation(); if (!b) return;
@@ -397,7 +422,8 @@ book.addEventListener("pointerdown", (e) => {
   const st = { seed: (Math.random() * 1e9) | 0, tool, pts: [[x, y, 0, press, tilt]] };
   (ink[page] = ink[page] || []).push(st);
   const t = touches[e.pointerId] = { st, m, ctx: leaf.querySelector("canvas.ink").getContext("2d"), gtx: leaf.querySelector("canvas.ghost").getContext("2d"),
-    rand: rng(st.seed), grand: rng(st.seed), t: performance.now() };
+    rand: rng(st.seed), grand: rng(st.seed), trail: [[e.timeStamp, 0]], len: 0 };
+  showNib(e.clientX, e.clientY, tool, press);
   if (tool === "pen") { segment(t.ctx, m, st.pts[0], st.pts[0], t.rand); segment(t.gtx, m, st.pts[0], st.pts[0], t.grand); }
   else rubOut(t.ctx, m, st.pts[0], st.pts[0], t.rand);
 });
@@ -409,13 +435,23 @@ book.addEventListener("pointermove", (e) => {
     }
     return;
   }
-  const tch = touches[e.pointerId]; if (!tch) return;
+  const tch = touches[e.pointerId];
+  if (!tch) { // the Apple Pencil hovering above the glass (or a mouse): show where it would touch
+    if (e.pointerType !== "touch" && !inEdge(e.clientX) && leafAt(e.clientX, e.clientY)) { showNib(e.clientX, e.clientY, (e.buttons & 32) ? "erase" : hand); hideNib(900); }
+    else hideNib();
+    return;
+  }
+  showNib(e.clientX, e.clientY, tch.st.tool, penPress(e));
   const all = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
   for (const c of (all.length ? all : [e])) {
     const [x, y] = tch.m.from(c.clientX, c.clientY), prev = tch.st.pts[tch.st.pts.length - 1];
-    const now = performance.now(), dist = Math.hypot(x - prev[0], y - prev[1]);
+    const now = c.timeStamp, dist = Math.hypot(x - prev[0], y - prev[1]);
     if (dist < 1.2) continue;
-    const speed = dist / Math.max(4, now - tch.t); tch.t = now;
+    // The speed: how much line was drawn in the last 50 ms, by the events' own times (the pencil's
+    // points come in bunches, so the time they are handled says nothing about when they were drawn).
+    tch.len += dist; tch.trail.push([now, tch.len]);
+    while (tch.trail.length > 2 && now - tch.trail[1][0] >= 50) tch.trail.shift();
+    const [t0, l0] = tch.trail[0], speed = (tch.len - l0) / Math.max(16, now - t0);
     const press = penPress(c), p = [x, y, speed, press, penTilt(c)]; tch.st.pts.push(p);
     const dir = Math.atan2(y - prev[1], x - prev[0]); // how much the line turned since the last bit
     let turn = tch.dir === undefined ? 0 : Math.abs(dir - tch.dir); if (turn > Math.PI) turn = 2 * Math.PI - turn;
@@ -425,8 +461,12 @@ book.addEventListener("pointermove", (e) => {
     scratch(speed, press, turn);
   }
 });
-const lift = (e) => { if (back && back.id === e.pointerId) back = null; if (!touches[e.pointerId]) return; delete touches[e.pointerId]; if (!Object.keys(touches).length) hush(); };
+const lift = (e) => { if (back && back.id === e.pointerId) back = null; if (!touches[e.pointerId]) return;
+  hideNib(e.pointerType === "touch" ? 0 : 900); // a finger leaves the glass; a pencil goes on hovering
+  delete touches[e.pointerId]; if (!Object.keys(touches).length) hush();
+};
 book.addEventListener("pointerup", lift); book.addEventListener("pointercancel", lift);
+book.addEventListener("pointerleave", () => { if (!Object.keys(touches).length) hideNib(); });
 
 function sized(leaf) {
   const c = leaf.querySelector("canvas.ink"), r = c.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
