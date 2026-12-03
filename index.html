@@ -78,12 +78,13 @@ button:focus-visible { outline: 6px solid var(--tomato); outline-offset: 4px; }
 .home.fit .rest { grid-column: 2; grid-row: 1; direction: rtl; }
 
 /* Phones and tablets (touch screens; never the TV): the page is exactly the screen, the clock is small,
-   and the list fills the rest and scrolls: one column on a phone, two on a tablet or a screen on its side. */
+   and Noyan sees ONE big picture at a time, with the next one peeking in below (few choices, as on the TV).
+   The list scrolls and stops on each picture. */
 .home.hand { height: 100vh; height: 100dvh; min-height: 0; gap: 4px; }
-.home.hand .grid { display: grid; grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr)); align-content: start; grid-auto-rows: max-content; gap: 18px;
-  height: auto; min-height: 0; padding: 12px 8px 30px; }
-.home.hand .grid .video { width: 100%; border-radius: 20px; border-width: 4px; }
-.home.hand .grid .video img { border-radius: 15px; }
+.home.hand .grid { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: start; grid-auto-rows: max-content;
+  gap: var(--gap, 40px); height: auto; min-height: 0; padding: 4px 8px var(--gap, 40px); scroll-padding-top: 4px; scroll-snap-type: y mandatory; }
+.home.hand .grid .video { width: var(--tile, 100%); scroll-snap-align: start; }
+.home.hand .grid .video img { aspect-ratio: var(--ar, 16 / 9); }
 .home.hand .top { justify-content: center; flex-wrap: nowrap; }
 .home.hand:not(.fit) .clock { grid-template-columns: auto minmax(0, 1fr); max-width: 100%; }
 .home.hand:not(.fit) .left-text { white-space: normal; max-width: 46vw; }
@@ -1062,15 +1063,20 @@ const bigScreen = () => innerWidth >= 900 && innerWidth >= innerHeight;
 const HAND = ((navigator.maxTouchPoints > 0 || (window.matchMedia && matchMedia("(pointer: coarse)").matches)) && !/X11; Linux armv7l/.test(navigator.userAgent))
   || /[?&]hand=1/.test(location.search); // ?hand=1: to look at this layout on a computer
 function fitHand(home, n) {
-  const W = innerWidth, H = innerHeight, side = W > H; // on its side: the clock on the left, the list on the right
+  const W = innerWidth, H = innerHeight, side = W > H, PEEK = 56; // on its side: the clock on the left, the list on the right
   home.classList.add("hand"); home.classList.toggle("fit", side && n > 0);
-  const cols = side ? (W >= 700 ? 2 : 1) : (W >= 600 ? 2 : 1);
   const clock = side ? Math.round(Math.max(90, Math.min(H * 0.4, W * 0.2))) : Math.round(Math.max(76, Math.min(140, W * 0.2)));
-  const listW = side ? W - 32 - (clock + 40) - 12 : W - 32;
   home.style.setProperty("--clock", clock + "px");
   home.style.setProperty("--clockcol", clock + 40 + "px");
-  home.style.setProperty("--cols", cols);
-  home.style.setProperty("--tile", Math.floor((listW - 16 - 18 * (cols - 1)) / cols) + "px");
+  // one picture fills the list (as wide as it can, at most the list's height less the peek of the next one);
+  // on an upright screen the picture is cut a little taller (down to 4:3) so it is bigger
+  const grid = $("grid"), listW = grid.clientWidth - 16, listH = grid.clientHeight - 4;
+  if (listW <= 0 || listH <= 0) return;
+  const room = listH - PEEK - 28 - 8, ar = Math.max(4 / 3, Math.min(16 / 9, listW / room));
+  const tile = Math.floor(Math.min(listW, room * ar)), cardH = tile / ar + 8;
+  home.style.setProperty("--ar", ar.toFixed(3));
+  home.style.setProperty("--tile", tile + "px");
+  home.style.setProperty("--gap", Math.max(28, Math.round(listH - cardH - PEEK)) + "px");
 }
 function fitGrid() {
   const home = $("home"), grid = $("grid"), n = grid.children.length;
