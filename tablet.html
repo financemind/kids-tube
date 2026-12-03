@@ -955,7 +955,7 @@ async function showPair() {
     + '<p>برای وصل کردن این تبلت، دوربین گوشی را رو به این کد بگیرید و وارد حساب خانواده شوید.</p>'
     + '<p>یا روی گوشی به <b>' + location.host + '</b> بروید و این کد را بزنید:</p><div class="code" id="pairCode">…</div>'
     + '<a href="account.html?back=tablet">ورود با ایمیل روی همین تبلت</a></div></div>';
-  const r = await NT.call("/pair/new");
+  const r = await NT.call("/pair/new", { label: "تبلت" });
   if (!r.ok || !r.body) { pairTimer = setTimeout(showPair, 5000); return; }
   document.getElementById("pairQr").innerHTML = qrSvg(location.origin + "/?c=" + r.body.code);
   document.getElementById("pairCode").textContent = r.body.code;

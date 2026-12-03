@@ -81,6 +81,15 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.post("/api/signup", {"email": "not-an-email", "password": "goodpassword"})[0], 400)
         self.assertEqual(self.post("/api/signup", {"email": "a@b.co", "password": "short"})[0], 400)
 
+    def test_a_device_names_itself(self):
+        parent = self.signup()
+        _, p = self.post("/api/pair/new", {"label": "تبلت"})
+        self.post("/api/pair/approve", {"code": p["code"], "label": "تلویزیون"}, parent)  # the phone's word doesn't win
+        _, p2 = self.post("/api/pair/new", {"label": "<b>x</b>"})  # not a known name: the phone's word, else a plain one
+        self.post("/api/pair/approve", {"code": p2["code"]}, parent)
+        names = sorted(l["who"] for l in self.post("/api/devices", {}, parent)[1]["logins"] if l["kind"] == "device")
+        self.assertEqual(names, sorted(["تبلت", "دستگاه"]))
+
     def test_pairing_a_tv(self):
         parent = self.signup()
         code, p = self.post("/api/pair/new")

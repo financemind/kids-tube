@@ -1934,7 +1934,7 @@ async function showPair() {
   clearTimeout(pairTimer);
   for (const id of ["home", "stage", "game"]) $(id).hidden = true;
   $("pair").hidden = false;
-  const r = await NT.call("/pair/new");
+  const r = await NT.call("/pair/new", { label: deviceLabel() });
   if (!r.ok || !r.body) { $("pairCode").textContent = "…"; pairTimer = setTimeout(showPair, 5000); return; }
   const link = location.origin + "/?c=" + r.body.code; // short, so it fits the small QR code
   $("pairQr").innerHTML = qrSvg(link);

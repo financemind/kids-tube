@@ -12,7 +12,7 @@ Pairing a TV (or any device) with a QR code
     The device asks for a short code and shows it as a QR code; a logged-in
     parent opens the QR link on the phone and approves; the device then gets
     its own login token. Codes work once and for 10 minutes.
-    POST /api/pair/new                          -> {pair, code, expires}
+    POST /api/pair/new {label?}                 -> {pair, code, expires}   (label: what the device says it is)
     POST /api/pair/wait {pair}                  -> {status: waiting|ok|expired, token?}
     POST /api/pair/approve {code}               (parent auth)
     POST /api/devices                           (auth) -> the family's logins
@@ -196,7 +196,11 @@ def clean_pairs():
         pairs.pop(pid, None)
 
 
-def pair_new():
+DEVICE_NAMES = {"تلویزیون", "تبلت", "گوشی", "لپ‌تاپ یا کامپیوتر"}
+
+
+def pair_new(label=""):
+    """label: what the device says it is. It names itself, so a parent can't pick the wrong name on the phone."""
     with lock:
         clean_pairs()
         if len(pairs) > 500:
@@ -207,7 +211,7 @@ def pair_new():
             if code not in used:
                 break
         pid = secrets.token_urlsafe(16)
-        pairs[pid] = {"code": code, "created": time.time(), "fid": None, "token": None}
+        pairs[pid] = {"code": code, "created": time.time(), "fid": None, "token": None, "label": label if label in DEVICE_NAMES else ""}
         return {"pair": pid, "code": code, "expires": PAIR_SECONDS}
 
 
@@ -217,7 +221,7 @@ def pair_approve(code, fid, label):
         for p in pairs.values():
             if p["code"] == code and not p["fid"]:
                 p["fid"] = fid
-                p["token"] = new_session(fid, "device", label or "دستگاه")
+                p["token"] = new_session(fid, "device", p.get("label") or label or "دستگاه")
                 return True
         return False
 
@@ -1109,7 +1113,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(429 if err == "wait" else 401, {"error": err})
             return self.reply(200, {"token": token})
         if path == "/api/pair/new":
-            p = pair_new()
+            p = pair_new(str(body.get("label", "")))
             return self.reply(200, p) if p else self.reply(503, {"error": "busy"})
         if path == "/api/pair/wait":
             return self.reply(200, pair_wait(str(body.get("pair", ""))))
